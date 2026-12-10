@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   test:
-    name: Тесты Rust (офлайн)
+    name: Тесты движка (офлайн)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

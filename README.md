@@ -1,6 +1,6 @@
 # PureTorrent
 
-Чистый торрент-клиент на Rust с графическим интерфейсом на `egui`/`eframe` и асинхронным движком на Tokio. Без рекламы, Python, libtorrent и закрытых бинарных библиотек.
+Чистый торрент-клиент на Rust с графическим интерфейсом на `egui`/`eframe` и асинхронным движком на Tokio. Без рекламы, libtorrent и закрытых бинарных библиотек.
 
 ![Platform](https://img.shields.io/badge/platform-Windows-blueviolet?style=flat-square)
 ![Rust](https://img.shields.io/badge/rust-stable-orange?style=flat-square)
@@ -31,7 +31,7 @@
 
 ## Запуск готового приложения
 
-Скачайте `PureTorrent.exe` со [страницы последнего релиза](https://github.com/Serpentum/pure-torrent/releases/latest) и запустите его. Python и дополнительные runtime-библиотеки не требуются.
+Скачайте `PureTorrent.exe` со [страницы последнего релиза](https://github.com/Serpentum/pure-torrent/releases/latest) и запустите его. Дополнительная установка зависимостей не требуется.
 
 Основная поддерживаемая платформа — Windows 10/11. Исполняемый файл не подписан, поэтому SmartScreen может показать предупреждение при первом запуске.
 
