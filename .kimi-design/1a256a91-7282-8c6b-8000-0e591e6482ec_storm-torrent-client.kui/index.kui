@@ -1,0 +1,94 @@
+version: v1
+name: PureTorrent — чистый торрент-клиент
+
+customFonts:
+  - {
+      family: Manrope,
+      src: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800"
+    }
+  - {
+      family: JetBrains Mono,
+      src: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600"
+    }
+
+tokens:
+  bg.base:
+    type: color
+    values: "#0A0C12"
+  surface.glass:
+    type: color
+    values: "#FFFFFF08"
+  surface.panel:
+    type: color
+    values: "#FFFFFF05"
+  border.glass:
+    type: color
+    values: "#FFFFFF14"
+  border.soft:
+    type: color
+    values: "#FFFFFF0A"
+  text.primary:
+    type: color
+    values: "#F2F6FB"
+  text.secondary:
+    type: color
+    values: "#93A1B3"
+  text.dim:
+    type: color
+    values: "#5C6878"
+  accent.primary:
+    type: color
+    values: "#5CC8FF"
+  accent.soft:
+    type: color
+    values: "#5CC8FF1F"
+  status.green:
+    type: color
+    values: "#45D98A"
+  status.red:
+    type: color
+    values: "#FF6B6B"
+  status.amber:
+    type: color
+    values: "#FFC24B"
+  status.violet:
+    type: color
+    values: "#A78BFA"
+  ink.on-accent:
+    type: color
+    values: "#081018"
+  accent.grad.start:
+    type: color
+    values: "#7BD4FF"
+  accent.grad.end:
+    type: color
+    values: "#3FB0F0"
+  surface.dialog:
+    type: color
+    values: "#151B28F2"
+  surface.app:
+    type: color
+    values: "#0E131CCC"
+  surface.card:
+    type: color
+    values: "#11161F"
+  shadow.accent:
+    type: color
+    values: "#5CC8FF33"
+  glow.teal:
+    type: color
+    values: "#1F6E7A66"
+  glow.teal.end:
+    type: color
+    values: "#1F6E7A00"
+  glow.indigo:
+    type: color
+    values: "#3D327859"
+  glow.indigo.end:
+    type: color
+    values: "#3D327800"
+
+pages:
+  - pages/main.uipage
+  - pages/icons.uipage
+  - pages/uikit.uipage

@@ -1,0 +1,1644 @@
+name: UI Kit
+
+children:
+  - id: uikit.board
+    type: frame
+    position: [ 80, 80 ]
+    size: [ 1740, 1320 ]
+    fill: $bg.base
+    children:
+      - id: uk.title
+        type: text
+        position: [ 36, 30 ]
+        size: [ 600, 32 ]
+        fontFamily: Manrope
+        fontSize: 26
+        fontWeight: 800
+        color: $text.primary
+        content: UI Kit · PureTorrent
+      - id: uk.subtitle
+        type: text
+        position: [ 36, 70 ]
+        size: [ 1200, 20 ]
+        fontFamily: Manrope
+        fontSize: 13
+        color: $text.secondary
+        content: Компоненты, цветовая палитра и типографика тёмного
+          glassmorphism-интерфейса.
+      - id: uk.sec.bg
+        type: text
+        position: [ 36, 110 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Фон и поверхности
+      - id: uk.pal.bg.swatch
+        type: rect
+        position: [ 36, 140 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#0A0C12"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.bg.name
+        type: text
+        position: [ 88, 142 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: bg.base — основной фон
+      - id: uk.pal.bg.hex
+        type: text
+        position: [ 88, 162 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#0A0C12"
+      - id: uk.pal.app.swatch
+        type: rect
+        position: [ 36, 196 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#0E131CCC"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.app.name
+        type: text
+        position: [ 88, 198 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: surface.app — фон панелей
+      - id: uk.pal.app.hex
+        type: text
+        position: [ 88, 218 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#0E131CCC"
+      - id: uk.pal.card.swatch
+        type: rect
+        position: [ 36, 252 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#11161F"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.card.name
+        type: text
+        position: [ 88, 254 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: surface.card — карточки
+      - id: uk.pal.card.hex
+        type: text
+        position: [ 88, 274 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#11161F"
+      - id: uk.pal.dlg.swatch
+        type: rect
+        position: [ 36, 308 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#151B28F2"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.dlg.name
+        type: text
+        position: [ 88, 310 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: surface.dialog — диалоги
+      - id: uk.pal.dlg.hex
+        type: text
+        position: [ 88, 330 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#151B28F2"
+      - id: uk.pal.glass.swatch
+        type: rect
+        position: [ 36, 364 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FFFFFF08"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.glass.name
+        type: text
+        position: [ 88, 366 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: surface.glass — стекло
+      - id: uk.pal.glass.hex
+        type: text
+        position: [ 88, 386 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FFFFFF08"
+      - id: uk.pal.panel.swatch
+        type: rect
+        position: [ 36, 420 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FFFFFF05"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.panel.name
+        type: text
+        position: [ 88, 422 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: surface.panel — панели
+      - id: uk.pal.panel.hex
+        type: text
+        position: [ 88, 442 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FFFFFF05"
+      - id: uk.pal.bglass.swatch
+        type: rect
+        position: [ 36, 476 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FFFFFF14"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.bglass.name
+        type: text
+        position: [ 88, 478 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: border.glass — границы стекла
+      - id: uk.pal.bglass.hex
+        type: text
+        position: [ 88, 498 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FFFFFF14"
+      - id: uk.pal.bsoft.swatch
+        type: rect
+        position: [ 36, 532 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FFFFFF0A"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.bsoft.name
+        type: text
+        position: [ 88, 534 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: border.soft — разделители
+      - id: uk.pal.bsoft.hex
+        type: text
+        position: [ 88, 554 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FFFFFF0A"
+      - id: uk.sec.acc
+        type: text
+        position: [ 460, 110 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Акценты и статусы
+      - id: uk.pal.acc.swatch
+        type: rect
+        position: [ 460, 140 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#5CC8FF"
+      - id: uk.pal.acc.name
+        type: text
+        position: [ 512, 142 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: accent.primary — акцент
+      - id: uk.pal.acc.hex
+        type: text
+        position: [ 512, 162 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#5CC8FF"
+      - id: uk.pal.accs.swatch
+        type: rect
+        position: [ 460, 196 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#5CC8FF1F"
+        stroke: { color: "#5CC8FF66", width: 1, alignment: inside }
+      - id: uk.pal.accs.name
+        type: text
+        position: [ 512, 198 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: accent.soft — подложка
+      - id: uk.pal.accs.hex
+        type: text
+        position: [ 512, 218 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#5CC8FF1F"
+      - id: uk.pal.grad.swatch
+        type: rect
+        position: [ 460, 252 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#7BD4FF" ]
+            - [ 1, "#3FB0F0" ]
+      - id: uk.pal.grad.name
+        type: text
+        position: [ 512, 254 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: accent.grad — градиент
+      - id: uk.pal.grad.hex
+        type: text
+        position: [ 512, 274 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#7BD4FF → #3FB0F0"
+      - id: uk.pal.green.swatch
+        type: rect
+        position: [ 460, 308 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#45D98A"
+      - id: uk.pal.green.name
+        type: text
+        position: [ 512, 310 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: status.green — раздача
+      - id: uk.pal.green.hex
+        type: text
+        position: [ 512, 330 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#45D98A"
+      - id: uk.pal.amber.swatch
+        type: rect
+        position: [ 460, 364 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FFC24B"
+      - id: uk.pal.amber.name
+        type: text
+        position: [ 512, 366 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: status.amber — метаданные
+      - id: uk.pal.amber.hex
+        type: text
+        position: [ 512, 386 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FFC24B"
+      - id: uk.pal.red.swatch
+        type: rect
+        position: [ 460, 420 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#FF6B6B"
+      - id: uk.pal.red.name
+        type: text
+        position: [ 512, 422 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: status.red — ошибка
+      - id: uk.pal.red.hex
+        type: text
+        position: [ 512, 442 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#FF6B6B"
+      - id: uk.pal.ink.swatch
+        type: rect
+        position: [ 460, 476 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#081018"
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.ink.name
+        type: text
+        position: [ 512, 478 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: ink.on-accent — текст на акценте
+      - id: uk.pal.ink.hex
+        type: text
+        position: [ 512, 498 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#081018"
+      - id: uk.sec.glow
+        type: text
+        position: [ 460, 540 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Свечения и тени
+      - id: uk.pal.shacc.swatch
+        type: rect
+        position: [ 460, 570 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#5CC8FF33"
+        stroke: { color: "#5CC8FF66", width: 1, alignment: inside }
+      - id: uk.pal.shacc.name
+        type: text
+        position: [ 512, 572 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: shadow.accent — тень акцента
+      - id: uk.pal.shacc.hex
+        type: text
+        position: [ 512, 592 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#5CC8FF33"
+      - id: uk.pal.teal.swatch
+        type: rect
+        position: [ 460, 626 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill:
+          type: linearGradient
+          angle: 180
+          stops:
+            - [ 0, "#1F6E7A66" ]
+            - [ 1, "#1F6E7A00" ]
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.teal.name
+        type: text
+        position: [ 512, 628 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: glow.teal — бирюзовое свечение
+      - id: uk.pal.teal.hex
+        type: text
+        position: [ 512, 648 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#1F6E7A66 → #1F6E7A00"
+      - id: uk.pal.ind.swatch
+        type: rect
+        position: [ 460, 682 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill:
+          type: linearGradient
+          angle: 180
+          stops:
+            - [ 0, "#3D327859" ]
+            - [ 1, "#3D327800" ]
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+      - id: uk.pal.ind.name
+        type: text
+        position: [ 512, 684 ]
+        size: [ 280, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: glow.indigo — индиго-свечение
+      - id: uk.pal.ind.hex
+        type: text
+        position: [ 512, 704 ]
+        size: [ 280, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#3D327859 → #3D327800"
+      - id: uk.sec.text
+        type: text
+        position: [ 36, 590 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Текст
+      - id: uk.pal.tprim.swatch
+        type: rect
+        position: [ 36, 620 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#F2F6FB"
+      - id: uk.pal.tprim.name
+        type: text
+        position: [ 88, 622 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: text.primary — основной
+      - id: uk.pal.tprim.hex
+        type: text
+        position: [ 88, 642 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#F2F6FB"
+      - id: uk.pal.tsec.swatch
+        type: rect
+        position: [ 36, 676 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#93A1B3"
+      - id: uk.pal.tsec.name
+        type: text
+        position: [ 88, 678 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: text.secondary — вторичный
+      - id: uk.pal.tsec.hex
+        type: text
+        position: [ 88, 698 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#93A1B3"
+      - id: uk.pal.tdim.swatch
+        type: rect
+        position: [ 36, 732 ]
+        size: [ 40, 40 ]
+        cornerRadius: 10
+        fill: "#5C6878"
+      - id: uk.pal.tdim.name
+        type: text
+        position: [ 88, 734 ]
+        size: [ 300, 18 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 600
+        color: $text.primary
+        content: text.dim — приглушённый
+      - id: uk.pal.tdim.hex
+        type: text
+        position: [ 88, 754 ]
+        size: [ 300, 14 ]
+        fontFamily: JetBrains Mono
+        fontSize: 11
+        color: $text.dim
+        content: "#5C6878"
+      - id: uk.sec.type
+        type: text
+        position: [ 36, 800 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Типографика
+      - id: uk.type.h1
+        type: text
+        position: [ 36, 836 ]
+        size: [ 260, 30 ]
+        fontFamily: Manrope
+        fontSize: 24
+        fontWeight: 800
+        color: $text.primary
+        content: Заголовок экрана
+      - id: uk.type.h1.spec
+        type: text
+        position: [ 276, 842 ]
+        size: [ 120, 14 ]
+        align: [ right, top ]
+        fontFamily: JetBrains Mono
+        fontSize: 10
+        color: $text.dim
+        content: Manrope 24 · 800
+      - id: uk.type.h2
+        type: text
+        position: [ 36, 874 ]
+        size: [ 260, 24 ]
+        fontFamily: Manrope
+        fontSize: 18
+        fontWeight: 700
+        color: $text.primary
+        content: Заголовок секции
+      - id: uk.type.h2.spec
+        type: text
+        position: [ 276, 880 ]
+        size: [ 120, 14 ]
+        align: [ right, top ]
+        fontFamily: JetBrains Mono
+        fontSize: 10
+        color: $text.dim
+        content: Manrope 18 · 700
+      - id: uk.type.body
+        type: text
+        position: [ 36, 910 ]
+        size: [ 260, 20 ]
+        fontFamily: Manrope
+        fontSize: 14
+        fontWeight: 500
+        color: $text.primary
+        content: Основной текст
+      - id: uk.type.body.spec
+        type: text
+        position: [ 276, 916 ]
+        size: [ 120, 14 ]
+        align: [ right, top ]
+        fontFamily: JetBrains Mono
+        fontSize: 10
+        color: $text.dim
+        content: Manrope 14 · 500
+      - id: uk.type.caption
+        type: text
+        position: [ 36, 940 ]
+        size: [ 260, 18 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Подпись и метаданные
+      - id: uk.type.caption.spec
+        type: text
+        position: [ 276, 946 ]
+        size: [ 120, 14 ]
+        align: [ right, top ]
+        fontFamily: JetBrains Mono
+        fontSize: 10
+        color: $text.dim
+        content: Manrope 12 · 400
+      - id: uk.type.mono
+        type: text
+        position: [ 36, 968 ]
+        size: [ 260, 20 ]
+        fontFamily: JetBrains Mono
+        fontSize: 14
+        fontWeight: 500
+        color: $text.primary
+        content: "12.4 MB/s · 08:12"
+      - id: uk.type.mono.spec
+        type: text
+        position: [ 276, 974 ]
+        size: [ 120, 14 ]
+        align: [ right, top ]
+        fontFamily: JetBrains Mono
+        fontSize: 10
+        color: $text.dim
+        content: Mono 14 · 500
+      - id: uk.sec.btn
+        type: text
+        position: [ 884, 110 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Кнопки
+      - id: uk.btn.primary
+        type: frame
+        position: [ 884, 140 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#7BD4FF" ]
+            - [ 1, "#3FB0F0" ]
+        effects: { type: shadow, color: "#5CC8FF33", offset: [ 0, 8 ], blur: 20 }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.primary.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $ink.on-accent
+            content: Default
+      - id: uk.btn.hover
+        type: frame
+        position: [ 884, 196 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#7BD4FF" ]
+            - [ 1, "#3FB0F0" ]
+        stroke: { color: "#FFFFFF59", width: 1, alignment: inside }
+        effects: { type: shadow, color: "#5CC8FF59", offset: [ 0, 8 ], blur: 24 }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.hover.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $ink.on-accent
+            content: Hover
+      - id: uk.btn.pressed
+        type: frame
+        position: [ 884, 252 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#3FB0F0" ]
+            - [ 1, "#2E96D6" ]
+        effects: { type: shadow, color: "#00000059", offset: [ 0, 2 ], blur: 8 }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.pressed.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $ink.on-accent
+            content: Pressed
+      - id: uk.btn.focus
+        type: frame
+        position: [ 884, 308 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#7BD4FF" ]
+            - [ 1, "#3FB0F0" ]
+        stroke: { color: $accent.primary, width: 1, alignment: outside }
+        effects: { type: shadow, color: "#5CC8FF33", offset: [ 0, 8 ], blur: 20 }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.focus.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $ink.on-accent
+            content: Focus
+      - id: uk.btn.disabled
+        type: frame
+        position: [ 884, 364 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: "#FFFFFF08"
+        stroke: { color: "#FFFFFF0A", width: 1, alignment: inside }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.disabled.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $text.dim
+            content: Disabled
+      - id: uk.btn.loading
+        type: frame
+        position: [ 884, 420 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#7BD4FF" ]
+            - [ 1, "#3FB0F0" ]
+        effects: { type: shadow, color: "#5CC8FF33", offset: [ 0, 8 ], blur: 20 }
+        layout: { type: flex, justifyContent: center, alignItems: center, gap: 8 }
+        children:
+          - id: uk.btn.loading.spinner
+            type: svg
+            size: [ 16, 16 ]
+            content: |
+              <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#081018" stroke-opacity="0.3" stroke-width="2"/><path d="M8 2A6 6 0 0 1 14 8" fill="none" stroke="#081018" stroke-width="2" stroke-linecap="round"/></svg>
+          - id: uk.btn.loading.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $ink.on-accent
+            content: Loading
+      - id: uk.btn.secondary
+        type: frame
+        position: [ 884, 476 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: $surface.glass
+        stroke: { color: $border.glass, width: 1, alignment: inside }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.secondary.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $text.primary
+            content: Secondary
+      - id: uk.btn.ghost
+        type: frame
+        position: [ 884, 532 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: "#FFFFFF00"
+        stroke: { color: $border.soft, width: 1, alignment: inside }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.ghost.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $accent.primary
+            content: Ghost
+      - id: uk.btn.danger
+        type: frame
+        position: [ 884, 588 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: "#FF6B6B1F"
+        stroke: { color: "#FF6B6B66", width: 1, alignment: inside }
+        layout: { type: flex, justifyContent: center, alignItems: center }
+        children:
+          - id: uk.btn.danger.text
+            type: text
+            size: [ hug, hug ]
+            fontFamily: Manrope
+            fontSize: 14
+            fontWeight: 700
+            color: $status.red
+            content: Danger
+      - id: uk.sec.input
+        type: text
+        position: [ 884, 660 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Поля ввода
+      - id: uk.input1.label
+        type: text
+        position: [ 884, 690 ]
+        size: [ 200, 14 ]
+        fontFamily: Manrope
+        fontSize: 11
+        color: $text.dim
+        content: Placeholder
+      - id: uk.input1
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 884, 714 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: $surface.panel
+        stroke: { color: $border.glass, width: 1, alignment: inside }
+        children:
+          - id: uk.input1.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 16 ]
+            fontFamily: JetBrains Mono
+            fontSize: 12
+            color: $text.dim
+            content: "magnet:?xt=urn:btih:…"
+      - id: uk.input2.label
+        type: text
+        position: [ 884, 772 ]
+        size: [ 200, 14 ]
+        fontFamily: Manrope
+        fontSize: 11
+        color: $text.dim
+        content: Filled
+      - id: uk.input2
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 884, 796 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: $surface.panel
+        stroke: { color: $border.glass, width: 1, alignment: inside }
+        children:
+          - id: uk.input2.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 16 ]
+            fontFamily: JetBrains Mono
+            fontSize: 12
+            color: $text.primary
+            content: ~/Downloads/PureTorrent
+      - id: uk.input3.label
+        type: text
+        position: [ 884, 854 ]
+        size: [ 200, 14 ]
+        fontFamily: Manrope
+        fontSize: 11
+        color: $text.dim
+        content: Focus
+      - id: uk.input3
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 884, 878 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: $surface.panel
+        stroke: { color: $accent.primary, width: 1, alignment: inside }
+        children:
+          - id: uk.input3.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 16 ]
+            fontFamily: JetBrains Mono
+            fontSize: 12
+            color: $text.primary
+            content: "ubuntu-24.04-desktop.iso"
+      - id: uk.input4.label
+        type: text
+        position: [ 884, 936 ]
+        size: [ 200, 14 ]
+        fontFamily: Manrope
+        fontSize: 11
+        color: $text.dim
+        content: Error
+      - id: uk.input4
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 884, 960 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: $surface.panel
+        stroke: { color: $status.red, width: 1, alignment: inside }
+        children:
+          - id: uk.input4.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 16 ]
+            fontFamily: JetBrains Mono
+            fontSize: 12
+            color: $text.primary
+            content: "magnet:invalid"
+          - id: uk.input4.hint
+            type: text
+            position: [ 0, 50 ]
+            size: [ 380, 12 ]
+            fontFamily: Manrope
+            fontSize: 11
+            color: $status.red
+            content: Невозможно распознать magnet-ссылку
+      - id: uk.input5.label
+        type: text
+        position: [ 884, 1028 ]
+        size: [ 200, 14 ]
+        fontFamily: Manrope
+        fontSize: 11
+        color: $text.dim
+        content: Disabled
+      - id: uk.input5
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 884, 1052 ]
+        size: [ 380, 44 ]
+        cornerRadius: 12
+        fill: "#FFFFFF05"
+        stroke: { color: "#FFFFFF0A", width: 1, alignment: inside }
+        children:
+          - id: uk.input5.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 16 ]
+            fontFamily: JetBrains Mono
+            fontSize: 12
+            color: $text.dim
+            content: "Поле недоступно"
+      - id: uk.sec.tog
+        type: text
+        position: [ 884, 1118 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Переключатели
+      - id: uk.tog.on.label
+        type: text
+        position: [ 884, 1146 ]
+        size: [ 100, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: On
+      - id: uk.tog.on
+        type: frame
+        position: [ 1008, 1142 ]
+        size: [ 44, 22 ]
+        cornerRadius: 11
+        fill: $accent.primary
+        children:
+          - id: uk.tog.on.knob
+            type: ellipse
+            position: [ 24, 3 ]
+            size: [ 16, 16 ]
+            fill: $ink.on-accent
+      - id: uk.tog.off.label
+        type: text
+        position: [ 884, 1180 ]
+        size: [ 100, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Off
+      - id: uk.tog.off
+        type: frame
+        position: [ 1008, 1176 ]
+        size: [ 44, 22 ]
+        cornerRadius: 11
+        fill: "#FFFFFF14"
+        children:
+          - id: uk.tog.off.knob
+            type: ellipse
+            position: [ 4, 3 ]
+            size: [ 16, 16 ]
+            fill: $text.secondary
+      - id: uk.tog.dis.label
+        type: text
+        position: [ 884, 1214 ]
+        size: [ 100, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Disabled
+      - id: uk.tog.dis
+        type: frame
+        position: [ 1008, 1210 ]
+        size: [ 44, 22 ]
+        cornerRadius: 11
+        fill: "#FFFFFF08"
+        children:
+          - id: uk.tog.dis.knob
+            type: ellipse
+            position: [ 24, 3 ]
+            size: [ 16, 16 ]
+            fill: "#5C687866"
+      - id: uk.sec.check
+        type: text
+        position: [ 1108, 1118 ]
+        size: [ 180, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Чекбоксы
+      - id: uk.check1
+        type: frame
+        position: [ 1108, 1142 ]
+        size: [ 22, 22 ]
+        cornerRadius: 6
+        fill: $accent.primary
+        children:
+          - id: uk.check1.mark
+            type: svg
+            position: [ 4, 4 ]
+            size: [ 14, 14 ]
+            content: |
+              <svg viewBox="0 0 14 14"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" fill="none" stroke="#081018" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      - id: uk.check1.label
+        type: text
+        position: [ 1150, 1146 ]
+        size: [ 130, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Checked
+      - id: uk.check2
+        type: frame
+        position: [ 1108, 1176 ]
+        size: [ 22, 22 ]
+        cornerRadius: 6
+        fill: $surface.panel
+        stroke: { color: $border.glass, width: 1, alignment: inside }
+      - id: uk.check2.label
+        type: text
+        position: [ 1150, 1180 ]
+        size: [ 130, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Unchecked
+      - id: uk.check3
+        type: frame
+        position: [ 1108, 1210 ]
+        size: [ 22, 22 ]
+        cornerRadius: 6
+        fill: $accent.primary
+        children:
+          - id: uk.check3.mark
+            type: rect
+            position: [ 5, 10 ]
+            size: [ 12, 2 ]
+            cornerRadius: 1
+            fill: $ink.on-accent
+      - id: uk.check3.label
+        type: text
+        position: [ 1150, 1214 ]
+        size: [ 130, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Indeterminate
+      - id: uk.check4
+        type: frame
+        position: [ 1108, 1244 ]
+        size: [ 22, 22 ]
+        cornerRadius: 6
+        fill: $surface.panel
+        stroke: { color: $accent.primary, width: 1, alignment: inside }
+      - id: uk.check4.label
+        type: text
+        position: [ 1150, 1248 ]
+        size: [ 130, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Focus
+      - id: uk.check5
+        type: frame
+        position: [ 1108, 1278 ]
+        size: [ 22, 22 ]
+        cornerRadius: 6
+        fill: "#FFFFFF05"
+        stroke: { color: "#FFFFFF0A", width: 1, alignment: inside }
+        children:
+          - id: uk.check5.mark
+            type: svg
+            position: [ 4, 4 ]
+            size: [ 14, 14 ]
+            content: |
+              <svg viewBox="0 0 14 14"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" fill="none" stroke="#5C687866" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      - id: uk.check5.label
+        type: text
+        position: [ 1150, 1282 ]
+        size: [ 130, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.dim
+        content: Disabled
+      - id: uk.sec.prog
+        type: text
+        position: [ 1308, 110 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Прогресс
+      - id: uk.prog1.label
+        type: text
+        position: [ 1308, 138 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Загрузка — 64%
+      - id: uk.prog1.track
+        type: rect
+        position: [ 1308, 162 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog1.fill
+        type: rect
+        position: [ 1308, 162 ]
+        size: [ 243, 6 ]
+        cornerRadius: 3
+        fill: $accent.primary
+      - id: uk.prog2.label
+        type: text
+        position: [ 1308, 188 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Раздача — 100%
+      - id: uk.prog2.track
+        type: rect
+        position: [ 1308, 212 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog2.fill
+        type: rect
+        position: [ 1308, 212 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: $status.green
+      - id: uk.prog3.label
+        type: text
+        position: [ 1308, 238 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Пауза — 32%
+      - id: uk.prog3.track
+        type: rect
+        position: [ 1308, 262 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog3.fill
+        type: rect
+        position: [ 1308, 262 ]
+        size: [ 122, 6 ]
+        cornerRadius: 3
+        fill: $text.dim
+      - id: uk.prog4.label
+        type: text
+        position: [ 1308, 288 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Метаданные — 12%
+      - id: uk.prog4.track
+        type: rect
+        position: [ 1308, 312 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog4.fill
+        type: rect
+        position: [ 1308, 312 ]
+        size: [ 46, 6 ]
+        cornerRadius: 3
+        fill: $status.amber
+      - id: uk.prog5.label
+        type: text
+        position: [ 1308, 338 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Ошибка — остановлено на 48%
+      - id: uk.prog5.track
+        type: rect
+        position: [ 1308, 362 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog5.fill
+        type: rect
+        position: [ 1308, 362 ]
+        size: [ 182, 6 ]
+        cornerRadius: 3
+        fill: $status.red
+      - id: uk.prog6.label
+        type: text
+        position: [ 1308, 388 ]
+        size: [ 380, 14 ]
+        fontFamily: Manrope
+        fontSize: 12
+        color: $text.secondary
+        content: Проверка — 71%
+      - id: uk.prog6.track
+        type: rect
+        position: [ 1308, 412 ]
+        size: [ 380, 6 ]
+        cornerRadius: 3
+        fill: "#FFFFFF14"
+      - id: uk.prog6.fill
+        type: rect
+        position: [ 1308, 412 ]
+        size: [ 270, 6 ]
+        cornerRadius: 3
+        fill: $status.violet
+      - id: uk.sec.badges
+        type: text
+        position: [ 1308, 450 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Статусы
+      - id: uk.badge.meta
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1308, 480 ]
+        size: [ 112, 28 ]
+        cornerRadius: 14
+        fill: "#FFC24B1F"
+        stroke: { color: "#FFC24B66", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.meta.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $status.amber
+          - id: uk.badge.meta.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $status.amber
+            content: Метаданные
+      - id: uk.badge.dl
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1308, 520 ]
+        size: [ 96, 28 ]
+        cornerRadius: 14
+        fill: $accent.soft
+        stroke: { color: "#5CC8FF66", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.dl.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $accent.primary
+          - id: uk.badge.dl.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $accent.primary
+            content: Загрузка
+      - id: uk.badge.seed
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1308, 560 ]
+        size: [ 92, 28 ]
+        cornerRadius: 14
+        fill: "#45D98A1F"
+        stroke: { color: "#45D98A66", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.seed.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $status.green
+          - id: uk.badge.seed.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $status.green
+            content: Раздача
+      - id: uk.badge.pause
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1308, 600 ]
+        size: [ 80, 28 ]
+        cornerRadius: 14
+        fill: "#5C68781F"
+        stroke: { color: "#5C687866", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.pause.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $text.dim
+          - id: uk.badge.pause.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $text.secondary
+            content: Пауза
+      - id: uk.badge.err
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1408, 640 ]
+        size: [ 86, 28 ]
+        cornerRadius: 14
+        fill: "#FF6B6B1F"
+        stroke: { color: "#FF6B6B66", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.err.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $status.red
+          - id: uk.badge.err.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $status.red
+            content: Ошибка
+      - id: uk.badge.check
+        type: frame
+        layout: { type: flex, alignItems: center }
+        position: [ 1308, 640 ]
+        size: [ 98, 28 ]
+        cornerRadius: 14
+        fill: "#A78BFA1F"
+        stroke: { color: "#A78BFA66", width: 1, alignment: inside }
+        children:
+          - id: uk.badge.check.dot
+            type: ellipse
+            margin: [ 0, 0, 0, 14 ]
+            size: [ 8, 8 ]
+            fill: $status.violet
+          - id: uk.badge.check.text
+            type: text
+            size: [ hug, hug ]
+            margin: [ 0, 0, 0, 8 ]
+            fontFamily: Manrope
+            fontSize: 12
+            fontWeight: 600
+            color: $status.violet
+            content: Проверка
+      - id: uk.sec.icon
+        type: text
+        position: [ 1308, 692 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Иконка приложения
+      - id: uk.icon.big
+        type: frame
+        position: [ 1308, 722 ]
+        size: [ 96, 96 ]
+        cornerRadius: 24
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#2B3648" ]
+            - [ 1, "#151C29" ]
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+        children:
+          - id: uk.icon.big.glyph
+            type: svg
+            position: [ 0, 0 ]
+            size: [ 96, 96 ]
+            content: |
+              <svg viewBox="0 0 192 192"><rect x="46" y="34" width="26" height="124" rx="6" fill="#5CC8FF"/><rect x="84" y="34" width="26" height="34" rx="6" fill="#7ED8FF"/><rect x="122" y="34" width="26" height="34" rx="6" fill="#45D98A"/><rect x="84" y="80" width="26" height="34" rx="6" fill="#5CC8FF"/><rect x="122" y="80" width="26" height="34" rx="6" fill="#93A1B3"/><rect x="84" y="126" width="26" height="22" rx="6" fill="#5CC8FF" opacity="0.45"/><rect x="122" y="126" width="26" height="22" rx="6" fill="#93A1B3" opacity="0.45"/></svg>
+      - id: uk.icon.s36
+        type: frame
+        position: [ 1412, 782 ]
+        size: [ 36, 36 ]
+        cornerRadius: 9
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#2B3648" ]
+            - [ 1, "#151C29" ]
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+        children:
+          - id: uk.icon.s36.glyph
+            type: svg
+            position: [ 0, 0 ]
+            size: [ 36, 36 ]
+            content: |
+              <svg viewBox="0 0 192 192"><rect x="46" y="34" width="26" height="124" rx="6" fill="#5CC8FF"/><rect x="84" y="34" width="26" height="34" rx="6" fill="#7ED8FF"/><rect x="122" y="34" width="26" height="34" rx="6" fill="#45D98A"/><rect x="84" y="80" width="26" height="34" rx="6" fill="#5CC8FF"/><rect x="122" y="80" width="26" height="34" rx="6" fill="#93A1B3"/><rect x="84" y="126" width="26" height="22" rx="6" fill="#5CC8FF" opacity="0.45"/><rect x="122" y="126" width="26" height="22" rx="6" fill="#93A1B3" opacity="0.45"/></svg>
+      - id: uk.icon.s24
+        type: frame
+        position: [ 1456, 794 ]
+        size: [ 24, 24 ]
+        cornerRadius: 6
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#2B3648" ]
+            - [ 1, "#151C29" ]
+        stroke: { color: "#FFFFFF26", width: 1, alignment: inside }
+        children:
+          - id: uk.icon.s24.glyph
+            type: svg
+            position: [ 0, 0 ]
+            size: [ 24, 24 ]
+            content: |
+              <svg viewBox="0 0 192 192"><rect x="46" y="34" width="26" height="124" rx="6" fill="#5CC8FF"/><rect x="84" y="34" width="26" height="34" rx="6" fill="#7ED8FF"/><rect x="122" y="34" width="26" height="34" rx="6" fill="#45D98A"/><rect x="84" y="80" width="26" height="34" rx="6" fill="#5CC8FF"/><rect x="122" y="80" width="26" height="34" rx="6" fill="#93A1B3"/><rect x="84" y="126" width="26" height="22" rx="6" fill="#5CC8FF" opacity="0.45"/><rect x="122" y="126" width="26" height="22" rx="6" fill="#93A1B3" opacity="0.45"/></svg>
+      - id: uk.icon.s16
+        type: frame
+        position: [ 1488, 802 ]
+        size: [ 16, 16 ]
+        cornerRadius: 4
+        fill:
+          type: linearGradient
+          angle: 135
+          stops:
+            - [ 0, "#2B3648" ]
+            - [ 1, "#151C29" ]
+        children:
+          - id: uk.icon.s16.glyph
+            type: svg
+            position: [ 0, 0 ]
+            size: [ 16, 16 ]
+            content: |
+              <svg viewBox="0 0 192 192"><rect x="46" y="34" width="26" height="124" rx="6" fill="#5CC8FF"/><rect x="84" y="34" width="26" height="34" rx="6" fill="#7ED8FF"/><rect x="122" y="34" width="26" height="34" rx="6" fill="#45D98A"/><rect x="84" y="80" width="26" height="34" rx="6" fill="#5CC8FF"/><rect x="122" y="80" width="26" height="34" rx="6" fill="#93A1B3"/><rect x="84" y="126" width="26" height="22" rx="6" fill="#5CC8FF" opacity="0.45"/><rect x="122" y="126" width="26" height="22" rx="6" fill="#93A1B3" opacity="0.45"/></svg>
+      - id: uk.sec.card
+        type: text
+        position: [ 1308, 852 ]
+        size: [ 400, 16 ]
+        fontFamily: Manrope
+        fontSize: 13
+        fontWeight: 800
+        color: $text.secondary
+        content: Стеклянная карточка
+      - id: uk.glow.teal
+        type: rect
+        position: [ 1316, 882 ]
+        size: [ 400, 148 ]
+        cornerRadius: 20
+        fill:
+          type: radialGradient
+          stops:
+            - [ 0, "#1F6E7A66" ]
+            - [ 1, "#1F6E7A00" ]
+      - id: uk.glow.indigo
+        type: rect
+        position: [ 1560, 910 ]
+        size: [ 180, 150 ]
+        cornerRadius: 20
+        fill:
+          type: radialGradient
+          stops:
+            - [ 0, "#3D327859" ]
+            - [ 1, "#3D327800" ]
+      - id: uk.card
+        type: frame
+        position: [ 1308, 882 ]
+        size: [ 400, 148 ]
+        cornerRadius: 20
+        fill: "#11161F"
+        stroke: { color: $border.soft, width: 1, alignment: inside }
+        effects: { type: backdropBlur, radius: 20 }
+        children:
+          - id: uk.card.icon
+            type: svg
+            position: [ 16, 16 ]
+            size: [ 40, 40 ]
+            content: |
+              <svg viewBox="0 0 192 192"><rect x="46" y="34" width="26" height="124" rx="6" fill="#5CC8FF"/><rect x="84" y="34" width="26" height="34" rx="6" fill="#7ED8FF"/><rect x="122" y="34" width="26" height="34" rx="6" fill="#45D98A"/><rect x="84" y="80" width="26" height="34" rx="6" fill="#5CC8FF"/><rect x="122" y="80" width="26" height="34" rx="6" fill="#93A1B3"/><rect x="84" y="126" width="26" height="22" rx="6" fill="#5CC8FF" opacity="0.45"/><rect x="122" y="126" width="26" height="22" rx="6" fill="#93A1B3" opacity="0.45"/></svg>
+          - id: uk.card.name
+            type: text
+            position: [ 68, 16 ]
+            size: [ 220, 20 ]
+            fontFamily: Manrope
+            fontSize: 15
+            fontWeight: 700
+            color: $text.primary
+            content: Ubuntu 24.04 LTS
+          - id: uk.card.meta
+            type: text
+            position: [ 68, 40 ]
+            size: [ 240, 14 ]
+            fontFamily: JetBrains Mono
+            fontSize: 11
+            color: $text.dim
+            content: 2.4 GB · отдача 12.4 MB/s
+          - id: uk.card.badge
+            type: frame
+            position: [ 300, 14 ]
+            size: [ 84, 26 ]
+            cornerRadius: 13
+            fill: "#45D98A1F"
+            stroke: { color: "#45D98A66", width: 1, alignment: inside }
+            layout: { type: flex, alignItems: center }
+            children:
+              - id: uk.card.badge.dot
+                type: ellipse
+                margin: [ 0, 0, 0, 12 ]
+                size: [ 8, 8 ]
+                fill: $status.green
+              - id: uk.card.badge.text
+                type: text
+                size: [ hug, hug ]
+                margin: [ 0, 0, 0, 6 ]
+                fontFamily: Manrope
+                fontSize: 12
+                fontWeight: 600
+                color: $status.green
+                content: Раздача
+          - id: uk.card.track
+            type: rect
+            position: [ 16, 96 ]
+            size: [ 368, 8 ]
+            cornerRadius: 4
+            fill: "#FFFFFF14"
+          - id: uk.card.fill
+            type: rect
+            position: [ 16, 96 ]
+            size: [ 368, 8 ]
+            cornerRadius: 4
+            fill: $status.green
+          - id: uk.card.stats
+            type: text
+            position: [ 16, 114 ]
+            size: [ 368, 14 ]
+            fontFamily: JetBrains Mono
+            fontSize: 11
+            color: $text.dim
+            content: "100% · 348 сидов · 12 личей"

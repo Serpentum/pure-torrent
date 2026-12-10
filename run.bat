@@ -1,9 +1,12 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" app.py %*
+where cargo >nul 2>nul
+if %errorlevel%==0 (
+    cargo run --release --bin PureTorrent -- %*
+) else if exist "target\release\PureTorrent.exe" (
+    "target\release\PureTorrent.exe" %*
 ) else (
-    where python >nul 2>nul && python app.py %* || echo Python не найден. См. README.md
+    echo Rust/Cargo не найден. Установите Rust или запустите готовый PureTorrent.exe.
 )
 pause
