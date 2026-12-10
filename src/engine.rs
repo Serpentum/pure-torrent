@@ -418,6 +418,31 @@ impl EngineHandle {
         self.inner.ready.store(false, Ordering::Release);
     }
 
+    pub fn stop_with_timeout(&self, wait: Duration) -> bool {
+        if !self.inner.started.load(Ordering::SeqCst) {
+            return true;
+        }
+        let _ = self.inner.command_tx.send(EngineCommand::Shutdown);
+        let deadline = Instant::now() + wait;
+        loop {
+            let finished = {
+                let thread = self.inner.thread.lock().unwrap();
+                thread.as_ref().map_or(true, |handle| handle.is_finished())
+            };
+            if finished {
+                if let Some(handle) = self.inner.thread.lock().unwrap().take() {
+                    let _ = handle.join();
+                }
+                self.inner.ready.store(false, Ordering::Release);
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     pub fn is_ready(&self) -> bool {
         self.inner.ready.load(Ordering::Acquire)
     }
@@ -2879,6 +2904,17 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    fn rename_ok(path: &Path) -> bool {
+        let mut name = path.file_name().unwrap().to_os_string();
+        name.push(".locktest");
+        let temporary = path.with_file_name(name);
+        match fs::rename(path, &temporary) {
+            Ok(()) => fs::rename(temporary, path).is_ok(),
+            Err(_) => false,
+        }
+    }
+
     fn free_port() -> u16 {
         StdTcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -3098,10 +3134,14 @@ mod tests {
         for (path, data) in &files {
             assert_eq!(fs::read(download.join("pack").join(path)).unwrap(), *data);
         }
+        #[cfg(windows)]
+        assert!(!rename_ok(&download.join("pack/a.bin")));
         leech.pause(&leech_hash);
         wait_for(5, || {
             snapshot(&leech, &leech_hash).is_some_and(|s| s.paused)
         });
+        #[cfg(windows)]
+        assert!(rename_ok(&download.join("pack/a.bin")));
         leech.resume(&leech_hash);
         wait_for(5, || {
             snapshot(&leech, &leech_hash).is_some_and(|s| !s.paused && s.state == STATE_SEEDING)
@@ -3168,9 +3208,17 @@ mod tests {
         );
         skip_restored.stop();
 
+        leech.pause(&leech_hash);
+        wait_for(5, || {
+            snapshot(&leech, &leech_hash).is_some_and(|s| s.paused)
+        });
         leech.stop();
         let restored = configured_engine(temp.0.join("s_leech"), leech_port);
         restored.start();
+        wait_for(30, || {
+            snapshot(&restored, &leech_hash).is_some_and(|s| s.paused)
+        });
+        restored.resume(&leech_hash);
         wait_for(30, || {
             snapshot(&restored, &leech_hash).is_some_and(|s| s.state == STATE_SEEDING)
         });

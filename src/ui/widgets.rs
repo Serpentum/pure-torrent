@@ -545,6 +545,22 @@ pub fn progress(ui: &mut Ui, label: &str, value: f32, status: Status, width: f32
     response
 }
 
+pub fn text_ellipsized(
+    painter: &Painter,
+    pos: eframe::egui::Pos2,
+    max_width: f32,
+    label: &str,
+    font: FontId,
+    color: Color32,
+) -> Rect {
+    let mut job = LayoutJob::single_section(label.to_owned(), TextFormat::simple(font, color));
+    job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(max_width);
+    let galley = painter.layout_job(job);
+    let rect = Rect::from_min_size(pos, galley.size());
+    painter.with_clip_rect(rect).galley(pos, galley, color);
+    rect
+}
+
 pub fn text_in_rect(
     ui: &mut Ui,
     rect: Rect,
@@ -567,14 +583,17 @@ pub fn text_in_rect(
             ..Default::default()
         },
     );
-    job.halign = align;
+    job.halign = Align::Min;
+    job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(rect.width());
     let galley = ui.painter().layout_job(job);
     let x = match align {
         Align::Min => rect.left(),
         Align::Center => rect.center().x - galley.size().x / 2.0,
         Align::Max => rect.right() - galley.size().x,
     };
-    ui.painter().galley(pos2(x, rect.top()), galley, color);
+    ui.painter()
+        .with_clip_rect(rect)
+        .galley(pos2(x, rect.top()), galley, color);
     response
 }
 
