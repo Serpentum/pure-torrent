@@ -2,9 +2,9 @@ name: CI & Release
 
 on:
   push:
-    branches: [main]        # фактический триггер релиза — мердж PR (прямые пуши запрещены правилами ветки)
+    branches: [main]
   pull_request:
-    branches: [main]        # на PR — только тесты
+    branches: [main]
   workflow_dispatch:
     inputs:
       bump:
@@ -24,46 +24,28 @@ jobs:
   test:
     name: Тесты движка (офлайн)
     runs-on: windows-latest
-    env:
-      PYTHONUTF8: "1"    # русские print() в cp1252-консоли раннера
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
+          components: rustfmt
 
-      - name: Зависимости
-        run: pip install -r requirements.txt
+      - name: Проверка форматирования
+        run: cargo fmt --all -- --check
 
-      - name: "e2e: трекер + сид + качалка + магнит (BEP 9)"
-        run: python test_local.py
-
-      - name: "Тест: исключение файлов (skip_files)"
-        run: python test_skip.py
-
-      - name: "Тест: отпускание файлов (пауза/раздача)"
-        run: python test_release.py
-
-      - name: "Тест: дерево файлов в диалоге (offscreen)"
-        run: python test_dialog.py
+      - name: Все unit- и e2e-тесты
+        run: cargo test --all-targets --locked -- --test-threads=1
 
   release:
     name: Сборка exe и релиз
     needs: test
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
-    env:
-      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Зависимости
-        run: pip install -r requirements.txt pyinstaller
+      - uses: dtolnay/rust-toolchain@stable
 
       - name: Чендлог из Pull Request
         shell: bash
@@ -92,32 +74,30 @@ jobs:
           LATEST=$(gh release list --limit 1 --json tagName \
             -q 'map(.tagName) | first // ""' | sed 's/^v//')
           if [ -z "$LATEST" ]; then
-            VER=$(python -c "import version; print(version.__version__)")
+            VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           else
-            VER=$(python - "$LATEST" "$BUMP" <<'PYEOF'
-          import sys
-          major, minor, patch = (int(x) for x in sys.argv[1].split("."))
-          kind = sys.argv[2]
-          if kind == "major":
-              major, minor, patch = major + 1, 0, 0
-          elif kind == "minor":
-              minor, patch = minor + 1, 0
-          else:
-              patch += 1
-          print(f"{major}.{minor}.{patch}")
-          PYEOF
-          )
+            IFS=. read -r major minor patch <<< "$LATEST"
+            case "$BUMP" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              *) patch=$((patch + 1)) ;;
+            esac
+            VER="$major.$minor.$patch"
           fi
+          sed -i "0,/^version = /s//version = \"$VER\"/" Cargo.toml
           echo "VERSION=$VER" >> "$GITHUB_ENV"
-          printf '__version__ = "%s"\n' "$VER" > version.py
           echo "Следующая версия: v$VER"
 
-      - name: Сборка PureTorrent.exe
-        run: python -m PyInstaller --noconsole --onefile --name PureTorrent app.py
+      - name: Сборка исполняемых файлов
+        run: cargo build --release --bins
 
       - name: Zip-архив
         shell: pwsh
-        run: Compress-Archive -Path dist/PureTorrent.exe -DestinationPath "dist/PureTorrent-v${{ env.VERSION }}.zip"
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/PureTorrent.exe dist/PureTorrent.exe
+          Copy-Item target/release/pt-headless.exe dist/pt-headless.exe
+          Compress-Archive -Path dist/PureTorrent.exe,dist/pt-headless.exe -DestinationPath "dist/PureTorrent-v${{ env.VERSION }}.zip"
 
       - name: Публикация релиза
         shell: bash
@@ -126,6 +106,7 @@ jobs:
         run: |
           gh release create "v${VERSION}" \
             "dist/PureTorrent.exe" \
+            "dist/pt-headless.exe" \
             "dist/PureTorrent-v${VERSION}.zip" \
             --title "PureTorrent v${VERSION}" \
             --notes-file changelog.md \

@@ -1,236 +1,179 @@
-<div align="center">
+# PureTorrent
 
-# 🌊 PureTorrent
+Чистый торрент-клиент на Rust с графическим интерфейсом на `egui`/`eframe` и асинхронным движком на Tokio. Без рекламы, libtorrent и закрытых бинарных библиотек.
 
-**Чистый торрент-клиент: без рекламы, баннеров и «премиум»-мусора**
-
-BitTorrent-движок написан с нуля на чистом Python — без libtorrent и закрытых бинарников.
-Единственная зависимость — PySide6 для интерфейса.
-
-![Release](https://img.shields.io/github/v/release/Serpentum/pure-torrent?style=flat-square&label=релиз)
-![CI](https://img.shields.io/github/actions/workflow/status/Serpentum/pure-torrent/release.yml?style=flat-square&label=CI)
-![Python](https://img.shields.io/badge/python-3.10+-blue?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows-blueviolet?style=flat-square)
+![Rust](https://img.shields.io/badge/rust-stable-orange?style=flat-square)
 ![License](https://img.shields.io/github/license/Serpentum/pure-torrent?style=flat-square)
 
-**[🇬🇧 English version](#-english)**
+## Возможности
 
-</div>
+### Загрузка и раздача
 
----
+- `.torrent`-файлы и magnet-ссылки с info-hash BTIH.
+- HTTP(S)- и UDP-трекеры, DHT и обмен метаданными `ut_metadata`.
+- Однофайловые и многофайловые раздачи, докачка после перезапуска.
+- Дерево файлов перед добавлением: можно исключить отдельные файлы или целые папки.
+- Обычный выбор кусков по редкости и последовательная загрузка для просмотра видео.
+- Пауза, возобновление, перепроверка файлов и удаление раздачи с данными или без них.
+- Общие лимиты скорости загрузки и отдачи, настройка числа пиров на торрент.
+- MSE-рукопожатие и RC4-режим для совместимости с другими клиентами.
+- DHT автоматически не используется для private-торрентов.
 
-## 🇷🇺 Русский
+### Интерфейс
 
-### ✨ Возможности
+- Тёмная тема, локальные шрифты, панели со стеклянным эффектом и размытие подложек через OpenGL.
+- Фильтры раздач по состоянию, выбор нескольких строк и групповые действия.
+- Прогресс, скорость, пиры и сиды, оставшееся время и ошибки в списке раздач.
+- Добавление файлов через диалог, перетаскивание или аргументы командной строки.
+- Статусная строка с узлами DHT, фактическим портом, MSE и суммарными скоростями.
+- Отдельная консольная утилита `pt-headless` для работы без GUI.
 
-- 📁 добавление `.torrent`-файлов и 🧲 magnet-ссылок (в т.ч. drag&drop в окно)
-- 🗂 диалог добавления: имя, размер, список файлов, выбор диска и папки
-- ☑️ выбор файлов для скачивания: дерево папок с галочками — снятие папки убирает
-  и всё её содержимое; лишние не качаются и не создаются на диске
-- ⬇️⬆️ полноценная загрузка **и раздача**, докачка после перезапуска
-- ⏸ пауза/возобновление, удаление (с файлами или без), перепроверка файлов
-- 🎬 последовательная загрузка (удобно для видео)
-- 📡 трекеры HTTP(S) и UDP (BEP 15), DHT (BEP 5) — магниты работают без трекеров
-- 🧬 обмен метаданными ut_metadata (BEP 9): магниты качаются «с нуля»
-- 🔒 MSE-шифрование хендшейка — обход DPI-блокировок провайдера (вкл. по умолчанию)
-- 🚦 лимиты скорости скачивания/отдачи, лимит пиров
-- 📊 статистика: прогресс, скорости, пиры/сиды, ETA, узлы DHT
-- 🌙 тёмный интерфейс, ничего лишнего
+## Запуск готового приложения
 
-### 📥 Скачать
+Скачайте `PureTorrent.exe` со [страницы последнего релиза](https://github.com/Serpentum/pure-torrent/releases/latest) и запустите его. Дополнительная установка зависимостей не требуется.
 
-Готовый портативный `PureTorrent.exe` собирается автоматически — берите свежий
-с [страницы релизов](https://github.com/Serpentum/pure-torrent/releases/latest):
-каждый смёрженный в `main` Pull Request поднимает версию (patch) и публикует
-новый релиз, а описание PR становится ченджлогом релиза. Прямые пуши в `main`
-запрещены — изменения заходят только через PR с зелёными тестами.
+Основная поддерживаемая платформа — Windows 10/11. Исполняемый файл не подписан, поэтому SmartScreen может показать предупреждение при первом запуске.
 
-> ⚠️ exe не подписан — Windows SmartScreen может предупредить при первом запуске
-> («Подробнее → Выполнить в любом случае») или добавьте исключение.
+## Работа с приложением
 
-### 🚀 Запуск из исходников
+- **Открыть .torrent** — выбрать метаданные, папку загрузки и нужные файлы.
+- **Magnet-ссылка** — добавить раздачу до получения метаданных от пиров.
+- **Чекбоксы в списке** — выбрать несколько раздач для общей паузы, возобновления или удаления.
+- **Двойной клик по названию** — открыть папку загрузки.
+- **Правая кнопка мыши** — пауза, последовательный режим, перепроверка, копирование magnet-ссылки и другие действия.
+- **Ctrl+O** — открыть `.torrent`-файл.
+- **Delete** — открыть подтверждение удаления выбранных раздач.
 
-Нужен Python 3.10+:
+Настройки сохраняются между запусками. Изменение порта прослушивания и включение или отключение DHT требуют перезапуска приложения.
 
-```bat
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python.exe app.py
-:: или просто
-run.bat
-```
+### Настройки по умолчанию
 
-### 🧪 Тесты
-
-Все офлайн — поднимают свой трекер, сида и качалку на localhost, интернет не нужен:
-
-```bat
-python test_local.py     :: e2e: трекер + сид + качалка + магнит (BEP 9)
-python test_skip.py      :: исключение файлов, маска кусков, перезапуск
-python test_release.py   :: отпускание файлов на паузе/при раздаче
-python test_dnd.py       :: файл-аргумент/drag&drop (offscreen)
-```
-
-### 🧰 Отладка
-
-Переменная окружения `PT_DEBUG=1` включает отладочный дамп движка в консоль
-каждые 5 секунд (состояния торрентов, пирующие адреса, ошибки трекеров):
-
-```bat
-set PT_DEBUG=1 && .venv\Scripts\python.exe app.py
-```
-
-### 🏗️ Архитектура
-
-| Файл | За что отвечает |
+| Параметр | Значение |
 |---|---|
-| `bcode.py` | bencode-кодек (BEP 3) |
-| `torrent.py` | разбор .torrent и magnet, метаданные |
-| `tracker.py` | анонсы трекерам: HTTP(S) и UDP (BEP 15) |
-| `dht.py` | DHT-нода: KRPC, поиск пиров, анонс (BEP 5) |
-| `mse.py` | MSE-шифрование хендшейка (DH + RC4, обход DPI) |
-| `peer.py` | peer-wire протокол + расширения BEP 10/9 |
-| `picker.py` | выбор кусков: редкие вперёд / последовательно, эндгейм |
-| `storage.py` | файлы на диске, проверка кусков, состояние докачки |
-| `engine.py` | оркестратор: торренты, asyncio-поток, снимки для GUI |
-| `ui.py` | интерфейс на PySide6 |
-| `app.py` | точка входа |
+| Папка загрузок | `Downloads` в домашнем каталоге пользователя |
+| Порт прослушивания | `6881`; если он занят, проверяются следующие порты |
+| Максимум пиров на торрент | `25` |
+| DHT | включён |
+| MSE | включён |
+| Лимиты скорости | без ограничений (`0 КБ/с`) |
 
-Движок живёт в отдельном потоке со своим asyncio-циклом, GUI общается с ним
-через потокобезопасные снимки и команды — интерфейс не подвисает.
+Лимиты задаются в КБ/с и применяются ко всем раздачам суммарно.
 
-### 🔨 Сборка exe вручную
+## Сборка из исходников
+
+Нужны стабильный Rust с поддержкой edition 2024 и Cargo. На Windows рекомендуется MSVC-тулчейн.
 
 ```bat
-pip install pyinstaller
-python -m PyInstaller --noconsole --onefile --name PureTorrent app.py
-:: готовый файл: dist\PureTorrent.exe
+git clone https://github.com/Serpentum/pure-torrent.git
+cd pure-torrent
+cargo run --release --bin PureTorrent
 ```
 
-### 📂 Где хранится состояние
+Можно также использовать `run.bat`. Он запускает приложение через Cargo, а если Rust не установлен — уже собранный `target\release\PureTorrent.exe`.
 
-`%APPDATA%\PureTorrent\` — `settings.json`, `state.json` (список торрентов),
-`torrents\` (копии .torrent), `pieces\` (карты готовности кусков для докачки).
-При первом запуске состояние автоматически переносится из старой папки
-`CleanTorrent`, если она есть.
-
-### ⚠️ Ограничения
-
-- только v1-торренты (v2-only — редкость; гибридные работают по v1-части)
-- нет uTP и PEX; шифрование данных (RC4-режим MSE) работает, но медленное на
-  чистом Python — по умолчанию согласуется быстрый plain-режим после MSE-обмена
-
-### 📄 Лицензия
-
-MIT — см. [LICENSE](LICENSE).
-
----
-
-<div align="center">
-
-## 🇬🇧 English
-
-*BitTorrent client written from scratch in pure Python. No ads, no bloat, no binaries.*
-
-</div>
-
-### ✨ Features
-
-- 📁 add `.torrent` files and 🧲 magnet links (drag & drop into the window works too)
-- 🗂 add dialog: name, size, file list, drive/folder picker
-- ☑️ file selection: folder tree with checkboxes — unchecking a folder skips
-  everything inside; skipped files are neither downloaded nor created on disk
-- ⬇️⬆️ full download **and seeding**, resume across restarts
-- ⏸ pause/resume, remove (with or without files), force recheck
-- 🎬 sequential download (great for video)
-- 📡 HTTP(S) and UDP trackers (BEP 15), DHT (BEP 5) — magnets work trackerless
-- 🧬 ut_metadata exchange (BEP 9): magnets start from zero
-- 🔒 MSE handshake encryption — bypasses ISP DPI blocks (on by default)
-- 🚦 download/upload speed limits, peer limit
-- 📊 stats: progress, speeds, peers/seeds, ETA, DHT nodes
-- 🌙 dark UI, nothing extra
-
-### 📥 Download
-
-A portable `PureTorrent.exe` is built automatically — grab the latest one from the
-[releases page](https://github.com/Serpentum/pure-torrent/releases/latest):
-every Pull Request merged into `main` bumps the patch version and publishes a
-release, with the PR description serving as the release changelog. Direct pushes
-to `main` are forbidden — changes land only via PRs with passing tests.
-
-> ⚠️ The exe is unsigned — Windows SmartScreen may warn on first launch
-> ("More info → Run anyway") or add an exclusion.
-
-### 🚀 Run from source
-
-Python 3.10+ required:
+GUI принимает `.torrent`-файл или magnet-ссылку аргументом:
 
 ```bat
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python.exe app.py
+cargo run --release --bin PureTorrent -- "path\to\file.torrent"
+cargo run --release --bin PureTorrent -- "magnet:?xt=urn:btih:..."
 ```
 
-### 🧪 Tests
-
-All offline — they spin up a local tracker, a seeder and a leecher on localhost:
+Release-сборка обоих исполняемых файлов:
 
 ```bat
-python test_local.py     :: e2e: tracker + seed + leech + magnet (BEP 9)
-python test_skip.py      :: file skipping, piece mask, restart
-python test_release.py   :: file handle release on pause/seed
-python test_dnd.py       :: file argument / drag & drop (offscreen)
+cargo build --release --bins
 ```
 
-### 🧰 Debugging
+Результат:
 
-The `PT_DEBUG=1` environment variable prints an engine debug dump to the console
-every 5 seconds (torrent states, peer addresses, tracker errors):
+- `target\release\PureTorrent.exe` — графическое приложение;
+- `target\release\pt-headless.exe` — консольная утилита.
+
+## Консольный режим
+
+```text
+pt-headless [--state-dir DIR] [--listen-port N] [--no-dht] [--seconds N] <файл.torrent | magnet> [папка загрузки]
+```
+
+Примеры:
 
 ```bat
-set PT_DEBUG=1 && .venv\Scripts\python.exe app.py
+cargo run --release --bin pt-headless -- "path\to\file.torrent" "D:\Downloads"
+cargo run --release --bin pt-headless -- --no-dht --seconds 60 "magnet:?xt=urn:btih:..."
+cargo run --release --bin pt-headless -- --help
 ```
 
-### 🏗️ Architecture
-
-| File | Responsibility |
+| Аргумент | Назначение |
 |---|---|
-| `bcode.py` | bencode codec (BEP 3) |
-| `torrent.py` | .torrent and magnet parsing, metadata |
-| `tracker.py` | tracker announces: HTTP(S) and UDP (BEP 15) |
-| `dht.py` | DHT node: KRPC, peer lookup, announce (BEP 5) |
-| `mse.py` | MSE handshake encryption (DH + RC4, DPI bypass) |
-| `peer.py` | peer-wire protocol + BEP 10/9 extensions |
-| `picker.py` | piece picking: rarest first / sequential, endgame |
-| `storage.py` | files on disk, piece verification, resume state |
-| `engine.py` | orchestrator: torrents, asyncio thread, GUI snapshots |
-| `ui.py` | PySide6 interface |
-| `app.py` | entry point |
+| `--state-dir DIR` | использовать отдельный каталог настроек и состояния |
+| `--listen-port N` | задать начальный порт прослушивания |
+| `--no-dht` | отключить DHT |
+| `--seconds N` | завершить работу через указанное число секунд |
 
-The engine runs in its own thread with a dedicated asyncio loop; the GUI talks
-to it via thread-safe snapshots and commands — the interface never freezes.
+Без `--seconds` утилита работает до завершения загрузки или до ошибки. Раз в секунду выводятся состояние, прогресс, скорости и число пиров.
 
-### 🔨 Building the exe manually
+## Хранение данных
+
+На Windows служебное состояние находится в `%APPDATA%\PureTorrent\`:
+
+- `settings.json` — настройки приложения;
+- `state.json` — список раздач, пути и выбранные файлы;
+- `torrents\` — сохранённые копии `.torrent`-файлов;
+- `pieces\` — карты готовности кусков для докачки.
+
+Сами загруженные файлы хранятся отдельно в выбранной пользователем папке.
+
+## Разработка
+
+Проверка форматирования, всех целей и тестов:
 
 ```bat
-pip install pyinstaller
-python -m PyInstaller --noconsole --onefile --name PureTorrent app.py
-:: result: dist\PureTorrent.exe
+cargo fmt --all -- --check
+cargo check --all-targets
+cargo test --all-targets --locked -- --test-threads=1
 ```
 
-### 📂 State location
+Тесты не требуют внешних торрентов: используются локальные трекер, сид, качалка и DHT-ноды. Сквозной сценарий проверяет обычную загрузку, magnet-метаданные, паузу, возобновление и сохранение состояния.
 
-`%APPDATA%\PureTorrent\` — `settings.json`, `state.json` (torrent list),
-`torrents\` (.torrent copies), `pieces\` (piece readiness maps for resume).
-On first launch, state is migrated automatically from the legacy `CleanTorrent`
-folder if one exists.
+Для периодического вывода диагностики движка:
 
-### ⚠️ Limitations
+```bat
+set PT_DEBUG=1&& cargo run --bin PureTorrent
+```
 
-- v1 torrents only (v2-only is rare; hybrid ones work via their v1 part)
-- no uTP and no PEX; full-stream RC4 encryption works but is slow in pure
-  Python — the fast plain mode is negotiated by default after the MSE exchange
+GitHub Actions запускает тесты для изменений в `main` и Pull Request, а для `main` также собирает Windows-бинарники и публикует релиз.
 
-### 📄 License
+### Структура проекта
 
-MIT — see [LICENSE](LICENSE).
+| Путь | Ответственность |
+|---|---|
+| `src/bcode.rs` | bencode-кодек |
+| `src/torrent.rs` | разбор `.torrent` и magnet, метаданные |
+| `src/tracker.rs` | HTTP(S)- и UDP-анонсы |
+| `src/dht.rs` | KRPC, поиск и анонс пиров через DHT |
+| `src/mse.rs` | MSE-рукопожатие и RC4 |
+| `src/peer.rs` | peer-wire и extension protocol |
+| `src/picker.rs` | выбор и запрос кусков |
+| `src/storage.rs` | файлы, SHA-1-проверка и состояние докачки |
+| `src/engine.rs` | координация торрентов, сети, диска и настроек |
+| `src/ui/` | экраны, компоненты, тема и GPU-размытие |
+| `src/main.rs` | запуск GUI |
+| `src/bin/pt_headless.rs` | консольная точка входа |
+| `.kimi-design/` | исходники дизайна KUI |
+
+Движок работает отдельно от интерфейса. GUI получает снимки состояния и отправляет команды, не блокируясь на сетевых и дисковых операциях.
+
+## Ограничения
+
+- Поддерживается BitTorrent v1; чистый v2 не поддерживается, гибридные раздачи используют v1-часть.
+- Нет uTP и PEX.
+- Нет UPnP/NAT-PMP: входящие подключения могут потребовать проброс порта на маршрутизаторе.
+- Нет интеграции с системным треем.
+- Linux и macOS пока не проверяются и не входят в поддерживаемые платформы.
+
+> MSE/RC4 нужен для протокольной совместимости и обфускации peer-wire. Это не замена VPN или современному шифрованию и не гарантирует анонимность.
+
+## Лицензия
+
+Код распространяется по лицензии [MIT](LICENSE). Шрифты Manrope, JetBrains Mono и Font Awesome поставляются вместе с их лицензиями в `assets/fonts/`.

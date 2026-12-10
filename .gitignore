@@ -1,13 +1,13 @@
-# Python
-__pycache__/
-*.pyc
-.venv/
+# Rust
+/target/
+**/*.rs.bk
 
-# Сборка
+# Локальные сборочные артефакты
 build/
 dist/
 *.exe
 *.spec.bak
+!tools/bin/dlltool-lld.exe
 
 # Локальные тестовые данные (торренты, скриншоты)
 tmp_real/
