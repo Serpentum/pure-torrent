@@ -88,6 +88,41 @@ enum SortColumn {
     Eta,
 }
 
+#[derive(Clone, Copy)]
+struct TableColumns {
+    name: f32,
+    status: f32,
+    speed: f32,
+    peers: f32,
+    eta: f32,
+    more: f32,
+}
+
+impl TableColumns {
+    fn new(width: f32) -> Self {
+        Self {
+            name: 44.0,
+            status: width - 570.0,
+            speed: width - 384.0,
+            peers: width - 224.0,
+            eta: width - 128.0,
+            more: width - 48.0,
+        }
+    }
+
+    fn name_width(self) -> f32 {
+        self.status - self.name - 16.0
+    }
+
+    fn track_width(self) -> f32 {
+        self.status - 114.0
+    }
+
+    fn percent_x(self) -> f32 {
+        self.status - 62.0
+    }
+}
+
 #[derive(Debug, Default)]
 struct FileNode {
     name: String,
@@ -447,7 +482,7 @@ impl MainWindow {
 
     fn show(&mut self, ui: &mut Ui) {
         paint_background(ui);
-        let app_rect = centered_rect(ui, APP_WIDTH, APP_HEIGHT);
+        let app_rect = ui.max_rect();
         let shadow = Shadow {
             offset: [0, 24],
             blur: 64,
@@ -472,6 +507,7 @@ impl MainWindow {
                 Screen::Main => self.main_screen(ui),
             }
         });
+        self.resize_handles(ui);
         self.drop_overlay(ui);
         if self.add_dialog.is_some()
             || self.magnet_dialog.is_some()
@@ -481,6 +517,81 @@ impl MainWindow {
             self.backdrop_blur.paint(ui, ui.max_rect(), 20.0);
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, rgba(0x0A0C12A6));
+        }
+    }
+
+    fn resize_handles(&self, ui: &mut Ui) {
+        if ui.input(|input| input.viewport().maximized.unwrap_or(false)) {
+            return;
+        }
+        use eframe::egui::{CursorIcon, ResizeDirection};
+
+        let rect = ui.max_rect();
+        let edge = 6.0;
+        let corner = 12.0;
+        let zones = [
+            (
+                Rect::from_min_size(rect.min, Vec2::new(rect.width(), edge)),
+                ResizeDirection::North,
+                CursorIcon::ResizeVertical,
+            ),
+            (
+                Rect::from_min_size(
+                    pos2(rect.left(), rect.bottom() - edge),
+                    Vec2::new(rect.width(), edge),
+                ),
+                ResizeDirection::South,
+                CursorIcon::ResizeVertical,
+            ),
+            (
+                Rect::from_min_size(rect.min, Vec2::new(edge, rect.height())),
+                ResizeDirection::West,
+                CursorIcon::ResizeHorizontal,
+            ),
+            (
+                Rect::from_min_size(
+                    pos2(rect.right() - edge, rect.top()),
+                    Vec2::new(edge, rect.height()),
+                ),
+                ResizeDirection::East,
+                CursorIcon::ResizeHorizontal,
+            ),
+            (
+                Rect::from_min_size(rect.min, Vec2::splat(corner)),
+                ResizeDirection::NorthWest,
+                CursorIcon::ResizeNwSe,
+            ),
+            (
+                Rect::from_min_size(pos2(rect.right() - corner, rect.top()), Vec2::splat(corner)),
+                ResizeDirection::NorthEast,
+                CursorIcon::ResizeNeSw,
+            ),
+            (
+                Rect::from_min_size(
+                    pos2(rect.left(), rect.bottom() - corner),
+                    Vec2::splat(corner),
+                ),
+                ResizeDirection::SouthWest,
+                CursorIcon::ResizeNeSw,
+            ),
+            (
+                Rect::from_min_size(
+                    rect.right_bottom() - Vec2::splat(corner),
+                    Vec2::splat(corner),
+                ),
+                ResizeDirection::SouthEast,
+                CursorIcon::ResizeNwSe,
+            ),
+        ];
+        for (index, (zone, direction, cursor)) in zones.into_iter().enumerate() {
+            let response = ui.interact(zone, Id::unique(("window-resize", index)), Sense::drag());
+            if response.hovered() || response.dragged() {
+                ui.ctx().set_cursor_icon(cursor);
+            }
+            if response.drag_started() {
+                ui.ctx()
+                    .send_viewport_cmd(ViewportCommand::BeginResize(direction));
+            }
         }
     }
 
@@ -506,9 +617,9 @@ impl MainWindow {
                 TEXT_PRIMARY,
             );
             for (x, glyph) in [
-                (1180.0, Icon::Minus),
-                (1210.0, Icon::Square),
-                (1240.0, Icon::Close),
+                (rect.width() - 100.0, Icon::Minus),
+                (rect.width() - 70.0, Icon::Square),
+                (rect.width() - 40.0, Icon::Close),
             ] {
                 if ui
                     .put(
@@ -538,10 +649,7 @@ impl MainWindow {
     }
 
     fn empty_screen(&mut self, ui: &mut Ui) {
-        let hero = Rect::from_min_size(
-            ui.max_rect().min + Vec2::new(440.0, 220.0),
-            Vec2::new(400.0, 380.0),
-        );
+        let hero = Rect::from_center_size(ui.max_rect().center(), Vec2::new(400.0, 380.0));
         ui.scope_builder(UiBuilder::new().max_rect(hero), |ui: &mut Ui| {
             ui.with_layout(Layout::top_down(Align::Center), |ui: &mut Ui| {
             let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(96.0), Sense::hover());
@@ -635,7 +743,10 @@ impl MainWindow {
                 self.filter = filter;
             }
         }
-        let settings = Rect::from_min_size(origin + Vec2::new(16.0, 708.0), Vec2::new(200.0, 40.0));
+        let settings = Rect::from_min_size(
+            origin + Vec2::new(16.0, ui.max_rect().height() - 48.0),
+            Vec2::new(200.0, 40.0),
+        );
         if nav_item_at(ui, settings, "Настройки", Icon::Settings, 0, false).clicked() {
             self.settings_dialog = Some(self.engine.settings());
             self.screen = Screen::Settings;
@@ -680,7 +791,10 @@ impl MainWindow {
         );
         if ui
             .put(
-                Rect::from_min_size(origin + Vec2::new(644.0, 20.0), Vec2::new(168.0, 44.0)),
+                Rect::from_min_size(
+                    origin + Vec2::new(ui.max_rect().width() - 404.0, 20.0),
+                    Vec2::new(168.0, 44.0),
+                ),
                 |ui: &mut Ui| {
                     button_sized(
                         ui,
@@ -700,7 +814,10 @@ impl MainWindow {
         }
         if ui
             .put(
-                Rect::from_min_size(origin + Vec2::new(824.0, 20.0), Vec2::new(192.0, 44.0)),
+                Rect::from_min_size(
+                    origin + Vec2::new(ui.max_rect().width() - 224.0, 20.0),
+                    Vec2::new(192.0, 44.0),
+                ),
                 |ui: &mut Ui| {
                     button_sized(
                         ui,
@@ -769,7 +886,10 @@ impl MainWindow {
                 }
             });
         }
-        let list = Rect::from_min_size(origin + Vec2::new(32.0, 140.0), Vec2::new(984.0, 548.0));
+        let list = Rect::from_min_size(
+            origin + Vec2::new(32.0, 140.0),
+            Vec2::new(ui.max_rect().width() - 64.0, ui.max_rect().height() - 208.0),
+        );
         self.torrent_table(ui, list);
         self.statusbar(ui, false);
     }
@@ -842,12 +962,38 @@ impl MainWindow {
                 self.selected.extend(visible);
             }
         }
+        let columns = TableColumns::new(rect.width());
         for (x, title, width, column) in [
-            (44.0, "Название", 252.0, SortColumn::Name),
-            (414.0, "Состояние", 160.0, SortColumn::Status),
-            (600.0, "Скорость", 140.0, SortColumn::Speed),
-            (760.0, "Пиры, сиды", 70.0, SortColumn::Peers),
-            (856.0, "Осталось", 100.0, SortColumn::Eta),
+            (
+                columns.name,
+                "Название",
+                columns.name_width(),
+                SortColumn::Name,
+            ),
+            (
+                columns.status,
+                "Состояние",
+                columns.speed - columns.status - 16.0,
+                SortColumn::Status,
+            ),
+            (
+                columns.speed,
+                "Скорость",
+                columns.peers - columns.speed - 16.0,
+                SortColumn::Speed,
+            ),
+            (
+                columns.peers,
+                "Пиры, сиды",
+                columns.eta - columns.peers - 16.0,
+                SortColumn::Peers,
+            ),
+            (
+                columns.eta,
+                "Осталось",
+                columns.more - columns.eta - 16.0,
+                SortColumn::Eta,
+            ),
         ] {
             let active = self.sort_column == column;
             let label = if active {
@@ -904,6 +1050,7 @@ impl MainWindow {
     }
 
     fn torrent_row(&mut self, ui: &mut Ui, rect: Rect, snapshot: &Snapshot, index: usize) {
+        let columns = TableColumns::new(rect.width());
         let hash = snapshot.hash.clone();
         let checked = self.selected.contains(&hash);
         if checked || index % 2 == 1 {
@@ -933,8 +1080,10 @@ impl MainWindow {
                 self.selected.insert(hash.clone());
             }
         }
-        let name_rect =
-            Rect::from_min_size(rect.min + Vec2::new(44.0, 0.0), Vec2::new(334.0, 84.0));
+        let name_rect = Rect::from_min_size(
+            rect.min + Vec2::new(columns.name, 0.0),
+            Vec2::new(columns.name_width(), 84.0),
+        );
         let name_response = ui.interact(name_rect, Id::unique(&hash), Sense::click());
         if name_response.clicked() {
             let modifiers = name_response.ctx.input(|input| input.modifiers);
@@ -946,8 +1095,8 @@ impl MainWindow {
         name_response.context_menu(|ui: &mut Ui| self.context_menu(ui, snapshot));
         text_ellipsized(
             ui.painter(),
-            rect.min + Vec2::new(44.0, 16.0),
-            334.0,
+            rect.min + Vec2::new(columns.name, 16.0),
+            columns.name_width(),
             &snapshot.name,
             FontId::new(15.0, manrope(600)),
             TEXT_PRIMARY,
@@ -958,17 +1107,20 @@ impl MainWindow {
             .on_hover_text(format!("{}\n{}", snapshot.save_path, meta));
         text_ellipsized(
             ui.painter(),
-            rect.min + Vec2::new(44.0, 40.0),
-            356.0,
+            rect.min + Vec2::new(columns.name, 40.0),
+            columns.name_width(),
             &meta,
             FontId::new(12.0, manrope(400)),
             meta_color,
         );
-        let track = Rect::from_min_size(rect.min + Vec2::new(44.0, 62.0), Vec2::new(300.0, 6.0));
+        let track = Rect::from_min_size(
+            rect.min + Vec2::new(columns.name, 62.0),
+            Vec2::new(columns.track_width(), 6.0),
+        );
         ui.painter().rect_filled(track, 3.0, BORDER_GLASS);
         let fraction = snapshot.progress.clamp(0.0, 1.0) as f32;
         if fraction > 0.0 {
-            let fill = Rect::from_min_size(track.min, Vec2::new(300.0 * fraction, 6.0));
+            let fill = Rect::from_min_size(track.min, Vec2::new(track.width() * fraction, 6.0));
             if fraction >= 1.0 {
                 ui.painter().rect_filled(fill, 3.0, STATUS_GREEN);
             } else if snapshot.paused {
@@ -995,17 +1147,20 @@ impl MainWindow {
             ui.painter()
                 .layout_no_wrap(percent, FontId::new(12.0, jetbrains(400)), TEXT_PRIMARY);
         let percent_pos = pos2(
-            rect.min.x + 352.0,
+            rect.min.x + columns.percent_x(),
             track.center().y - galley.mesh_bounds.center().y,
         );
         ui.painter().galley(percent_pos, galley, TEXT_PRIMARY);
         ui.put(
-            Rect::from_min_size(rect.min + Vec2::new(414.0, 28.0), Vec2::new(112.0, 28.0)),
+            Rect::from_min_size(
+                rect.min + Vec2::new(columns.status, 28.0),
+                Vec2::new(112.0, 28.0),
+            ),
             |ui: &mut Ui| status_badge(ui, status_of(snapshot)),
         );
-        speed_cell_at(ui, rect, snapshot);
+        speed_cell_at(ui, rect, snapshot, columns.speed);
         ui.painter().text(
-            rect.min + Vec2::new(760.0, 33.0),
+            rect.min + Vec2::new(columns.peers, 33.0),
             Align2::LEFT_TOP,
             if snapshot.paused {
                 "—".into()
@@ -1016,21 +1171,24 @@ impl MainWindow {
             TEXT_SECONDARY,
         );
         ui.painter().text(
-            rect.min + Vec2::new(856.0, 30.0),
+            rect.min + Vec2::new(columns.eta, 30.0),
             Align2::LEFT_TOP,
             eta_str(snapshot.eta),
             FontId::new(13.0, manrope(400)),
             TEXT_SECONDARY,
         );
         let more = ui.put(
-            Rect::from_min_size(rect.min + Vec2::new(936.0, 28.0), Vec2::new(28.0, 28.0)),
+            Rect::from_min_size(
+                rect.min + Vec2::new(columns.more, 28.0),
+                Vec2::new(28.0, 28.0),
+            ),
             |ui: &mut Ui| icon_button(ui, Icon::Ellipsis, 28.0, TEXT_DIM),
         );
         more.context_menu(|ui: &mut Ui| self.context_menu(ui, snapshot));
         ui.painter().line_segment(
             [
                 rect.min + Vec2::new(16.0, 83.0),
-                rect.min + Vec2::new(968.0, 83.0),
+                rect.min + Vec2::new(rect.width() - 16.0, 83.0),
             ],
             Stroke::new(1.0, BORDER_SOFT),
         );
@@ -1166,14 +1324,14 @@ impl MainWindow {
                 );
             }
             ui.painter().text(
-                origin + Vec2::new(1136.0, 18.0),
+                pos2(rect.right() - 144.0, rect.min.y + 18.0),
                 Align2::RIGHT_TOP,
                 format!("↓ {}", human_rate(down)),
                 FontId::new(14.0, jetbrains(600)),
                 TEXT_PRIMARY,
             );
             ui.painter().text(
-                origin + Vec2::new(1248.0, 17.0),
+                pos2(rect.right() - 32.0, rect.min.y + 17.0),
                 Align2::RIGHT_TOP,
                 format!("↑ {}", human_rate(up)),
                 FontId::new(12.0, jetbrains(400)),
@@ -1235,14 +1393,6 @@ impl MainWindow {
             );
         });
     }
-}
-
-fn centered_rect(ui: &Ui, width: f32, height: f32) -> Rect {
-    let available = ui.max_rect();
-    Rect::from_center_size(
-        available.center(),
-        Vec2::new(width.min(available.width()), height.min(available.height())),
-    )
 }
 
 fn paint_background(ui: &mut Ui) {
@@ -1365,9 +1515,9 @@ fn nav_item_at(
     ui.interact(rect, Id::unique(label), Sense::click())
 }
 
-fn speed_cell_at(ui: &mut Ui, rect: Rect, snapshot: &Snapshot) {
+fn speed_cell_at(ui: &mut Ui, rect: Rect, snapshot: &Snapshot, x: f32) {
     ui.painter().text(
-        rect.min + Vec2::new(600.0, 25.0),
+        rect.min + Vec2::new(x, 25.0),
         Align2::LEFT_TOP,
         if snapshot.dl == 0 {
             "↓ —".into()
@@ -1382,7 +1532,7 @@ fn speed_cell_at(ui: &mut Ui, rect: Rect, snapshot: &Snapshot) {
         },
     );
     ui.painter().text(
-        rect.min + Vec2::new(600.0, 45.0),
+        rect.min + Vec2::new(x, 45.0),
         Align2::LEFT_TOP,
         if snapshot.ul == 0 {
             "↑ —".into()
@@ -1515,6 +1665,10 @@ impl MainWindow {
             return;
         };
         let origin = ui.max_rect().min + Vec2::new(0.0, TITLEBAR_HEIGHT);
+        let window_size = ui.max_rect().size();
+        let card_width = (window_size.x - 112.0) / 2.0;
+        let buttons_y = window_size.y - 172.0;
+        let card_height = buttons_y - 228.0;
         let mut action = None;
         if ui
             .put(
@@ -1549,19 +1703,28 @@ impl MainWindow {
         );
         glass_card(
             ui,
-            Rect::from_min_size(origin + Vec2::new(40.0, 156.0), Vec2::new(584.0, 420.0)),
+            Rect::from_min_size(
+                origin + Vec2::new(40.0, 156.0),
+                Vec2::new(card_width, card_height),
+            ),
             &self.backdrop_blur,
             |ui: &mut Ui| general_settings_card(ui, &mut settings, self.engine.listen_port()),
         );
         glass_card(
             ui,
-            Rect::from_min_size(origin + Vec2::new(656.0, 156.0), Vec2::new(584.0, 420.0)),
+            Rect::from_min_size(
+                origin + Vec2::new(72.0 + card_width, 156.0),
+                Vec2::new(card_width, card_height),
+            ),
             &self.backdrop_blur,
             |ui: &mut Ui| speed_settings_card(ui, &mut settings),
         );
         if ui
             .put(
-                Rect::from_min_size(origin + Vec2::new(1124.0, 648.0), Vec2::new(124.0, 44.0)),
+                Rect::from_min_size(
+                    origin + Vec2::new(window_size.x - 156.0, buttons_y),
+                    Vec2::new(124.0, 44.0),
+                ),
                 |ui: &mut Ui| {
                     button_sized(
                         ui,
@@ -1578,7 +1741,10 @@ impl MainWindow {
         }
         if ui
             .put(
-                Rect::from_min_size(origin + Vec2::new(984.0, 648.0), Vec2::new(128.0, 44.0)),
+                Rect::from_min_size(
+                    origin + Vec2::new(window_size.x - 296.0, buttons_y),
+                    Vec2::new(128.0, 44.0),
+                ),
                 |ui: &mut Ui| {
                     button_sized(
                         ui,
@@ -2218,6 +2384,7 @@ fn glass_card(ui: &mut Ui, rect: Rect, blur: &BackdropBlur, content: impl FnOnce
 
 fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16) {
     let origin = ui.max_rect().min;
+    let width = ui.max_rect().width();
     ui.painter().text(
         origin + Vec2::new(20.0, 20.0),
         Align2::LEFT_TOP,
@@ -2233,7 +2400,10 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         TEXT_DIM,
     );
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(20.0, 78.0), Vec2::new(432.0, 44.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(20.0, 78.0),
+            Vec2::new(width - 152.0, 44.0),
+        ),
         |ui: &mut Ui| {
             ui.add(
                 TextEdit::singleline(&mut settings.download_dir)
@@ -2243,7 +2413,10 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
     );
     if ui
         .put(
-            Rect::from_min_size(origin + Vec2::new(464.0, 78.0), Vec2::new(100.0, 44.0)),
+            Rect::from_min_size(
+                origin + Vec2::new(width - 120.0, 78.0),
+                Vec2::new(100.0, 44.0),
+            ),
             |ui: &mut Ui| {
                 button_sized(
                     ui,
@@ -2279,7 +2452,10 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         TEXT_DIM,
     );
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(438.0, 164.0), Vec2::new(126.0, 40.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(width - 146.0, 164.0),
+            Vec2::new(126.0, 40.0),
+        ),
         |ui: &mut Ui| {
             ui.add(eframe::egui::DragValue::new(&mut settings.listen_port).range(1024..=65535))
         },
@@ -2293,7 +2469,10 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         TEXT_PRIMARY,
     );
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(438.0, 244.0), Vec2::new(126.0, 40.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(width - 146.0, 244.0),
+            Vec2::new(126.0, 40.0),
+        ),
         |ui: &mut Ui| ui.add(eframe::egui::DragValue::new(&mut settings.max_peers).range(5..=200)),
     );
     card_divider(ui, origin, 306.0);
@@ -2312,7 +2491,10 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         TEXT_DIM,
     );
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(520.0, 327.0), Vec2::new(44.0, 26.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(width - 64.0, 327.0),
+            Vec2::new(44.0, 26.0),
+        ),
         |ui: &mut Ui| toggle(ui, &mut settings.enable_dht),
     );
     ui.painter().text(
@@ -2323,20 +2505,27 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         TEXT_PRIMARY,
     );
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(520.0, 377.0), Vec2::new(44.0, 26.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(width - 64.0, 377.0),
+            Vec2::new(44.0, 26.0),
+        ),
         |ui: &mut Ui| toggle(ui, &mut settings.encrypt),
     );
 }
 
 fn card_divider(ui: &mut Ui, origin: eframe::egui::Pos2, y: f32) {
     ui.painter().line_segment(
-        [origin + Vec2::new(20.0, y), origin + Vec2::new(564.0, y)],
+        [
+            origin + Vec2::new(20.0, y),
+            origin + Vec2::new(ui.max_rect().width() - 20.0, y),
+        ],
         Stroke::new(1.0, BORDER_SOFT),
     );
 }
 
 fn speed_settings_card(ui: &mut Ui, settings: &mut Settings) {
     let origin = ui.max_rect().min;
+    let width = ui.max_rect().width();
     ui.painter().text(
         origin + Vec2::new(20.0, 20.0),
         Align2::LEFT_TOP,
@@ -2373,16 +2562,18 @@ fn speed_settings_card(ui: &mut Ui, settings: &mut Settings) {
             ..Default::default()
         },
     );
-    hint.wrap.max_width = 520.0;
+    hint.wrap.max_width = width - 64.0;
     let galley = ui.painter().layout_job(hint);
     ui.painter()
         .galley(origin + Vec2::new(44.0, 232.0), galley, TEXT_SECONDARY);
 }
 
 fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, value: &mut u64) {
+    let width = ui.max_rect().width();
+    let value_x = width - 244.0;
     text_in_rect(
         ui,
-        Rect::from_min_size(origin + Vec2::new(20.0, y), Vec2::new(300.0, 18.0)),
+        Rect::from_min_size(origin + Vec2::new(20.0, y), Vec2::new(value_x - 40.0, 18.0)),
         label,
         FontId::new(13.0, manrope(400)),
         TEXT_SECONDARY,
@@ -2391,7 +2582,7 @@ fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, 
     );
     text_in_rect(
         ui,
-        Rect::from_min_size(origin + Vec2::new(340.0, y + 1.0), Vec2::new(116.0, 18.0)),
+        Rect::from_min_size(origin + Vec2::new(value_x, y + 1.0), Vec2::new(116.0, 18.0)),
         &if *value == 0 {
             "Без лимита".into()
         } else {
@@ -2404,7 +2595,10 @@ fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, 
     );
     speed_slider(
         ui,
-        Rect::from_min_size(origin + Vec2::new(20.0, y + 24.0), Vec2::new(544.0, 16.0)),
+        Rect::from_min_size(
+            origin + Vec2::new(20.0, y + 24.0),
+            Vec2::new(width - 40.0, 16.0),
+        ),
         value,
         label,
     );
@@ -2592,6 +2786,13 @@ fn show_file_node_inner(
 impl eframe::App for MainWindow {
     fn logic(&mut self, ctx: &eframe::egui::Context, _frame: &mut eframe::Frame) {
         ctx.request_repaint_after(Duration::from_millis(250));
+        let size = ctx.content_rect().size();
+        if size.x < APP_WIDTH || size.y < APP_HEIGHT {
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(
+                size.x.max(APP_WIDTH),
+                size.y.max(APP_HEIGHT),
+            )));
+        }
         if self.smoke && self.started.elapsed() > Duration::from_secs(6) {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
@@ -2849,7 +3050,21 @@ mod tests {
     }
 
     #[test]
-    fn design_window_sizes_match_kui() {
+    fn table_columns_expand_with_available_width() {
+        let base = TableColumns::new(984.0);
+        let wide = TableColumns::new(1284.0);
+        assert_eq!(wide.name, base.name);
+        assert_eq!(wide.status - base.status, 300.0);
+        assert_eq!(wide.speed - base.speed, 300.0);
+        assert_eq!(wide.peers - base.peers, 300.0);
+        assert_eq!(wide.eta - base.eta, 300.0);
+        assert_eq!(wide.more - base.more, 300.0);
+        assert_eq!(wide.track_width() - base.track_width(), 300.0);
+        assert_eq!(wide.name_width() - base.name_width(), 300.0);
+    }
+
+    #[test]
+    fn design_minimum_window_size_matches_kui() {
         assert_eq!(DESIGN_VIEWPORT, (1280.0, 820.0));
         assert_eq!((APP_WIDTH, APP_HEIGHT), (1280.0, 820.0));
         assert_eq!(TITLEBAR_HEIGHT, 64.0);
