@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -71,6 +71,21 @@ impl Filter {
             Self::Errors => snapshot.state == STATE_ERROR,
         }
     }
+}
+
+#[derive(Debug)]
+enum PendingInput {
+    Torrent(PathBuf),
+    Magnet(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SortColumn {
+    Name,
+    Status,
+    Speed,
+    Peers,
+    Eta,
 }
 
 #[derive(Debug, Default)]
@@ -214,6 +229,11 @@ pub struct MainWindow {
     snapshots: Vec<Snapshot>,
     debug: Vec<DebugState>,
     selected: HashSet<String>,
+    visible_order: Vec<String>,
+    selection_anchor: Option<String>,
+    sort_column: SortColumn,
+    sort_ascending: bool,
+    pending_inputs: VecDeque<PendingInput>,
     screen: Screen,
     filter: Filter,
     add_dialog: Option<AddDialog>,
@@ -237,6 +257,11 @@ impl MainWindow {
             snapshots: Vec::new(),
             debug: Vec::new(),
             selected: HashSet::new(),
+            visible_order: Vec::new(),
+            selection_anchor: None,
+            sort_column: SortColumn::Name,
+            sort_ascending: true,
+            pending_inputs: VecDeque::new(),
             screen: Screen::Main,
             filter: Filter::All,
             add_dialog: None,
@@ -254,35 +279,44 @@ impl MainWindow {
     }
 
     pub fn add_torrent_path(&mut self, path: PathBuf, interactive: bool) {
-        match fs::read(&path)
-            .ok()
-            .and_then(|data| TorrentMeta::from_bytes(&data).ok())
+        if interactive {
+            self.pending_inputs.push_back(PendingInput::Torrent(path));
+            self.pump_inputs();
+        } else {
+            self.load_torrent(path, false);
+        }
+    }
+
+    fn load_torrent(&mut self, path: PathBuf, interactive: bool) {
+        let meta = match fs::read(&path)
+            .map_err(|error| error.to_string())
+            .and_then(|data| TorrentMeta::from_bytes(&data).map_err(|error| error.to_string()))
         {
-            Some(meta) => {
-                if interactive {
-                    self.add_dialog = Some(AddDialog::new(
-                        path,
-                        meta,
-                        &self.engine.settings().download_dir,
-                    ));
-                } else {
-                    let name = meta.name.clone();
-                    match self.engine.add_torrent_file(&path, None, None) {
-                        Ok(_) => self.status = format!("Добавлено: {name}"),
-                        Err(error) => self.error_dialog = Some(error.to_string()),
-                    }
-                }
+            Ok(meta) => meta,
+            Err(error) => {
+                self.error_dialog = Some(format!("{}: {error}", path.display()));
+                return;
             }
-            None => {
-                self.error_dialog =
-                    Some(format!("{}: не удалось разобрать .torrent", path.display()));
-            }
+        };
+        if interactive {
+            self.add_dialog = Some(AddDialog::new(
+                path,
+                meta,
+                &self.engine.settings().download_dir,
+            ));
+            return;
+        }
+        let name = meta.name.clone();
+        match self.engine.add_torrent_file(&path, None, None) {
+            Ok(_) => self.status = format!("Добавлено: {name}"),
+            Err(error) => self.error_dialog = Some(error.to_string()),
         }
     }
 
     pub fn add_magnet_interactive(&mut self, uri: String, interactive: bool) {
         if interactive {
-            self.magnet_dialog = Some(MagnetDialog::new(uri, &self.engine.settings().download_dir));
+            self.pending_inputs.push_back(PendingInput::Magnet(uri));
+            self.pump_inputs();
             return;
         }
         match parse_magnet(&uri) {
@@ -295,6 +329,27 @@ impl MainWindow {
         }
     }
 
+    fn pump_inputs(&mut self) {
+        if self.screen != Screen::Main
+            || self.add_dialog.is_some()
+            || self.magnet_dialog.is_some()
+            || self.remove_dialog.is_some()
+            || self.error_dialog.is_some()
+        {
+            return;
+        }
+        let Some(input) = self.pending_inputs.pop_front() else {
+            return;
+        };
+        match input {
+            PendingInput::Torrent(path) => self.load_torrent(path, true),
+            PendingInput::Magnet(uri) => {
+                self.magnet_dialog =
+                    Some(MagnetDialog::new(uri, &self.engine.settings().download_dir));
+            }
+        }
+    }
+
     fn refresh(&mut self) {
         self.snapshots = self.engine.snapshot();
         self.debug = self.engine.debug_states();
@@ -304,6 +359,44 @@ impl MainWindow {
             self.status = event;
         }
         self.last_refresh = Instant::now();
+    }
+
+    fn select_row(&mut self, hash: &str, modifiers: eframe::egui::Modifiers) {
+        let range = if modifiers.shift {
+            self.selection_anchor.as_ref().and_then(|anchor| {
+                let start = self.visible_order.iter().position(|item| item == anchor)?;
+                let end = self.visible_order.iter().position(|item| item == hash)?;
+                Some((start.min(end), start.max(end)))
+            })
+        } else {
+            None
+        };
+        if let Some((start, end)) = range {
+            if !modifiers.ctrl {
+                self.selected.clear();
+            }
+            for hash in &self.visible_order[start..=end] {
+                self.selected.insert(hash.clone());
+            }
+            return;
+        }
+        if modifiers.ctrl {
+            if !self.selected.remove(hash) {
+                self.selected.insert(hash.to_owned());
+            }
+        } else {
+            self.selected.clear();
+            self.selected.insert(hash.to_owned());
+        }
+        self.selection_anchor = Some(hash.to_owned());
+    }
+
+    fn context_hashes(&self, hash: &str) -> Vec<String> {
+        if self.selected.contains(hash) {
+            self.selected_hashes()
+        } else {
+            vec![hash.to_owned()]
+        }
     }
 
     fn selected_hashes(&self) -> Vec<String> {
@@ -333,11 +426,12 @@ impl MainWindow {
         let _ = Command::new("xdg-open").arg(path).spawn();
     }
 
-    fn copy_magnet(&self, ctx: &eframe::egui::Context, hash: &str) {
+    fn copy_magnet(&mut self, ctx: &eframe::egui::Context, hash: &str) {
         if let Some(path) = self.engine.torrent_file_path(hash) {
             if let Ok(data) = fs::read(path) {
                 if let Ok(meta) = TorrentMeta::from_bytes(&data) {
                     ctx.copy_text(meta.magnet_uri());
+                    self.status = "Магнит скопирован".into();
                     return;
                 }
             }
@@ -347,6 +441,7 @@ impl MainWindow {
                 "magnet:?xt=urn:btih:{}&dn={}",
                 snapshot.hash, snapshot.name
             ));
+            self.status = "Магнит скопирован".into();
         }
     }
 
@@ -695,7 +790,31 @@ impl MainWindow {
             .filter(|snapshot| self.filter.matches(snapshot))
             .cloned()
             .collect();
-        snapshots.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        snapshots.sort_by(|a, b| {
+            let ordering = match self.sort_column {
+                SortColumn::Name => a
+                    .name
+                    .to_lowercase()
+                    .cmp(&b.name.to_lowercase())
+                    .then_with(|| a.hash.cmp(&b.hash)),
+                SortColumn::Status => status_of(a)
+                    .label()
+                    .cmp(status_of(b).label())
+                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+                SortColumn::Speed => a.dl.cmp(&b.dl).then_with(|| a.ul.cmp(&b.ul)),
+                SortColumn::Peers => a.peers.cmp(&b.peers).then_with(|| a.seeds.cmp(&b.seeds)),
+                SortColumn::Eta => a.eta.cmp(&b.eta),
+            };
+            if self.sort_ascending {
+                ordering
+            } else {
+                ordering.reverse()
+            }
+        });
+        self.visible_order = snapshots
+            .iter()
+            .map(|snapshot| snapshot.hash.clone())
+            .collect();
         let visible: HashSet<String> = snapshots
             .iter()
             .map(|snapshot| snapshot.hash.clone())
@@ -723,19 +842,37 @@ impl MainWindow {
                 self.selected.extend(visible);
             }
         }
-        for (x, title, width) in [
-            (44.0, "Название", 252.0),
-            (414.0, "Состояние", 160.0),
-            (600.0, "Скорость", 140.0),
-            (760.0, "Пиры, сиды", 70.0),
-            (856.0, "Осталось", 100.0),
+        for (x, title, width, column) in [
+            (44.0, "Название", 252.0, SortColumn::Name),
+            (414.0, "Состояние", 160.0, SortColumn::Status),
+            (600.0, "Скорость", 140.0, SortColumn::Speed),
+            (760.0, "Пиры, сиды", 70.0, SortColumn::Peers),
+            (856.0, "Осталось", 100.0, SortColumn::Eta),
         ] {
+            let active = self.sort_column == column;
+            let label = if active {
+                format!("{title} {}", if self.sort_ascending { "↑" } else { "↓" })
+            } else {
+                title.to_owned()
+            };
+            let header = table_header_cell(rect, x, width);
+            if ui
+                .interact(header, Id::unique(("torrent-sort", title)), Sense::click())
+                .clicked()
+            {
+                if active {
+                    self.sort_ascending = !self.sort_ascending;
+                } else {
+                    self.sort_column = column;
+                    self.sort_ascending = true;
+                }
+            }
             text_in_rect(
                 ui,
-                table_header_cell(rect, x, width),
-                title,
+                header,
+                &label,
                 FontId::new(11.0, manrope(600)),
-                TEXT_DIM,
+                if active { TEXT_SECONDARY } else { TEXT_DIM },
                 0.8,
                 Align::Min,
             );
@@ -801,31 +938,29 @@ impl MainWindow {
         let name_response = ui.interact(name_rect, Id::unique(&hash), Sense::click());
         if name_response.clicked() {
             let modifiers = name_response.ctx.input(|input| input.modifiers);
-            if !modifiers.ctrl && !modifiers.shift {
-                self.selected.clear();
-            }
-            if self.selected.contains(&hash) && modifiers.ctrl {
-                self.selected.remove(&hash);
-            } else {
-                self.selected.insert(hash.clone());
-            }
+            self.select_row(&hash, modifiers);
         }
         if name_response.double_clicked() {
             Self::open_folder(&snapshot.save_path);
         }
         name_response.context_menu(|ui: &mut Ui| self.context_menu(ui, snapshot));
-        ui.painter().text(
+        text_ellipsized(
+            ui.painter(),
             rect.min + Vec2::new(44.0, 16.0),
-            Align2::LEFT_TOP,
+            334.0,
             &snapshot.name,
             FontId::new(15.0, manrope(600)),
             TEXT_PRIMARY,
         );
         let (meta, meta_color) = self.meta_text(snapshot);
-        ui.painter().text(
+        name_response
+            .clone()
+            .on_hover_text(format!("{}\n{}", snapshot.save_path, meta));
+        text_ellipsized(
+            ui.painter(),
             rect.min + Vec2::new(44.0, 40.0),
-            Align2::LEFT_TOP,
-            meta,
+            356.0,
+            &meta,
             FontId::new(12.0, manrope(400)),
             meta_color,
         );
@@ -851,17 +986,19 @@ impl MainWindow {
                     .rect_filled(fill, 3.0, status_of(snapshot).color());
             }
         }
-        ui.painter().text(
-            rect.min + Vec2::new(344.0, 58.0),
-            Align2::LEFT_TOP,
-            if snapshot.state == STATE_METADATA {
-                "—".into()
-            } else {
-                format!("{}%", (snapshot.progress * 100.0).round() as u32)
-            },
-            FontId::new(12.0, jetbrains(400)),
-            TEXT_SECONDARY,
+        let percent = if snapshot.state == STATE_METADATA {
+            "—".into()
+        } else {
+            format!("{}%", (snapshot.progress * 100.0).round() as u32)
+        };
+        let galley =
+            ui.painter()
+                .layout_no_wrap(percent, FontId::new(12.0, jetbrains(400)), TEXT_PRIMARY);
+        let percent_pos = pos2(
+            rect.min.x + 352.0,
+            track.center().y - galley.mesh_bounds.center().y,
         );
+        ui.painter().galley(percent_pos, galley, TEXT_PRIMARY);
         ui.put(
             Rect::from_min_size(rect.min + Vec2::new(414.0, 28.0), Vec2::new(112.0, 28.0)),
             |ui: &mut Ui| status_badge(ui, status_of(snapshot)),
@@ -926,13 +1063,18 @@ impl MainWindow {
     }
 
     fn context_menu(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+        let hashes = self.context_hashes(&snapshot.hash);
         if snapshot.paused {
             if ui.button("Продолжить").clicked() {
-                self.engine.resume(&snapshot.hash);
+                for hash in &hashes {
+                    self.engine.resume(hash);
+                }
                 ui.close();
             }
         } else if ui.button("Пауза").clicked() {
-            self.engine.pause(&snapshot.hash);
+            for hash in &hashes {
+                self.engine.pause(hash);
+            }
             ui.close();
         }
         let mut sequential = snapshot.sequential;
@@ -940,10 +1082,14 @@ impl MainWindow {
             .checkbox(&mut sequential, "Последовательная загрузка")
             .changed()
         {
-            self.engine.set_sequential(&snapshot.hash, sequential);
+            for hash in &hashes {
+                self.engine.set_sequential(hash, sequential);
+            }
         }
         if ui.button("Перепроверить файлы").clicked() {
-            self.engine.force_recheck(&snapshot.hash);
+            for hash in &hashes {
+                self.engine.force_recheck(hash);
+            }
             ui.close();
         }
         ui.separator();
@@ -957,7 +1103,7 @@ impl MainWindow {
         }
         ui.separator();
         if ui.button("Удалить…").clicked() {
-            self.remove_dialog = Some((vec![snapshot.hash.clone()], false));
+            self.remove_dialog = Some((hashes, false));
             ui.close();
         }
     }
@@ -1495,10 +1641,13 @@ impl MainWindow {
                 ui.add_space(16.0);
                 if dialog.files.len() > 1 {
                     ui.horizontal(|ui: &mut Ui| {
-                        let selected = dialog.selected.len();
+                        let visible = dialog.files.len().min(2000);
+                        let selected = (0..visible)
+                            .filter(|index| dialog.selected.contains(index))
+                            .count();
                         if checkbox_with_state(
                             ui,
-                            if selected == dialog.files.len().min(2000) {
+                            if selected == visible {
                                 CheckState::Checked
                             } else if selected == 0 {
                                 CheckState::Unchecked
@@ -1510,10 +1659,12 @@ impl MainWindow {
                         )
                         .clicked()
                         {
-                            if selected == dialog.files.len().min(2000) {
-                                dialog.selected.clear();
+                            if selected == visible {
+                                for index in 0..visible {
+                                dialog.selected.remove(&index);
+                            }
                             } else {
-                                dialog.selected.extend(0..dialog.files.len().min(2000));
+                                dialog.selected.extend(0..visible);
                             }
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui: &mut Ui| {
@@ -1529,10 +1680,12 @@ impl MainWindow {
                                 )
                                 .clicked()
                             {
-                                if selected == dialog.files.len().min(2000) {
-                                    dialog.selected.clear();
+                                if selected == visible {
+                                    for index in 0..visible {
+                                dialog.selected.remove(&index);
+                            }
                                 } else {
-                                    dialog.selected.extend(0..dialog.files.len().min(2000));
+                                    dialog.selected.extend(0..visible);
                                 }
                             }
                         });
@@ -1542,6 +1695,17 @@ impl MainWindow {
                         |ui: &mut Ui| {
                             for node in dialog.roots.values() {
                                 show_file_node(ui, node, &mut dialog.selected);
+                            }
+                            if dialog.files.len() > 2000 {
+                                ui.label(text(
+                                    format!(
+                                        "… и ещё {} файлов — они добавляются без возможности исключения",
+                                        dialog.files.len() - 2000
+                                    ),
+                                    11.0,
+                                    400,
+                                    TEXT_DIM,
+                                ));
                             }
                         },
                     );
@@ -1687,6 +1851,7 @@ impl MainWindow {
                 let uri_response = ui.put(
                     Rect::from_min_size(input.min + Vec2::new(44.0, 12.0), Vec2::new(440.0, 24.0)),
                     |ui: &mut Ui| {
+                        ui.spacing_mut().interact_size.y = 24.0;
                         ui.add_sized(
                             Vec2::new(440.0, 24.0),
                             TextEdit::singleline(&mut dialog.uri)
@@ -1995,23 +2160,45 @@ impl MainWindow {
     }
 
     fn dropped_files(&mut self, ctx: &eframe::egui::Context) {
-        let paths: Vec<PathBuf> = ctx.input(|input| {
+        let dropped: Vec<(Option<PathBuf>, Option<Vec<u8>>)> = ctx.input(|input| {
             input
                 .raw
                 .dropped_files
                 .iter()
-                .filter_map(|file| {
+                .map(|file| {
                     let path = file.path();
-                    (!path.as_os_str().is_empty()).then(|| path.to_path_buf())
+                    let path = (!path.as_os_str().is_empty()).then(|| path.to_path_buf());
+                    let bytes = if path.is_none() {
+                        file.bytes().ok()
+                    } else {
+                        None
+                    };
+                    (path, bytes)
                 })
                 .collect()
         });
-        for path in paths {
-            if path
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("torrent"))
+        for (path, bytes) in dropped {
+            if let Some(path) = path {
+                if path
+                    .extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("torrent"))
+                {
+                    self.add_torrent_path(path, true);
+                }
+            }
+            if let Some(bytes) = bytes {
+                self.queue_magnet_text(&String::from_utf8_lossy(&bytes));
+            }
+        }
+    }
+
+    fn queue_magnet_text(&mut self, text: &str) {
+        for line in text.lines().map(str::trim) {
+            if line
+                .get(..8)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("magnet:?"))
             {
-                self.add_torrent_path(path, true);
+                self.add_magnet_interactive(line.to_owned(), true);
             }
         }
     }
@@ -2174,24 +2361,22 @@ fn speed_settings_card(ui: &mut Ui, settings: &mut Settings) {
     speed_limit_at(ui, origin, "Отдача", 146.0, &mut settings.upload_limit_kbs);
     card_divider(ui, origin, 210.0);
     ui.put(
-        Rect::from_min_size(origin + Vec2::new(20.0, 232.0), Vec2::splat(16.0)),
-        |ui: &mut Ui| icon(ui, Icon::Info, 16.0, TEXT_DIM),
+        Rect::from_min_size(origin + Vec2::new(20.0, 232.0), Vec2::splat(14.0)),
+        |ui: &mut Ui| icon(ui, Icon::Info, 14.0, TEXT_DIM),
     );
-    ui.put(
-        Rect::from_min_size(origin + Vec2::new(44.0, 232.0), Vec2::new(520.0, 96.0)),
-        |ui: &mut Ui| {
-            ui.add(
-                eframe::egui::Label::new(text(
-                    "Лимиты применяются ко всем раздачам суммарно.\nЕсли порт занят, приложение пробует последующие порты и показывает фактически занятый в строке состояния.\nРаздача на паузе сохраняет прогресс и освобождает дескрипторы файлов.",
-                    12.0,
-                    400,
-                    TEXT_SECONDARY,
-                ))
-                .halign(Align::Min)
-                .wrap(),
-            )
+    let mut hint = eframe::egui::text::LayoutJob::single_section(
+        "Лимиты применяются ко всем раздачам суммарно.\nЕсли порт занят, приложение пробует последующие порты и показывает фактически занятый в строке состояния.\nРаздача на паузе сохраняет прогресс и освобождает дескрипторы файлов.".into(),
+        eframe::egui::text::TextFormat {
+            font_id: FontId::new(12.0, manrope(400)),
+            color: TEXT_SECONDARY,
+            line_height: Some(18.0),
+            ..Default::default()
         },
     );
+    hint.wrap.max_width = 520.0;
+    let galley = ui.painter().layout_job(hint);
+    ui.painter()
+        .galley(origin + Vec2::new(44.0, 232.0), galley, TEXT_SECONDARY);
 }
 
 fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, value: &mut u64) {
@@ -2251,18 +2436,18 @@ fn path_controls_at(ui: &mut Ui, rect: Rect, drive: &mut String, subdirectory: &
         Rect::from_min_size(rect.min + Vec2::new(16.0, 15.0), Vec2::splat(14.0)),
         |ui: &mut Ui| icon(ui, Icon::Folder, 14.0, TEXT_SECONDARY),
     );
-    ui.painter()
-        .with_clip_rect(Rect::from_min_size(
-            rect.min + Vec2::new(40.0, 0.0),
+    text_in_rect(
+        ui,
+        Rect::from_min_size(
+            rect.min + Vec2::new(44.0, 0.0),
             Vec2::new(rect.width() - 80.0, rect.height()),
-        ))
-        .text(
-            rect.min + Vec2::new(44.0, 10.0),
-            Align2::LEFT_TOP,
-            path,
-            FontId::new(13.0, jetbrains(400)),
-            TEXT_PRIMARY,
-        );
+        ),
+        &path,
+        FontId::new(13.0, jetbrains(400)),
+        TEXT_PRIMARY,
+        0.0,
+        Align::Min,
+    );
     ui.put(
         Rect::from_min_size(
             rect.min + Vec2::new(rect.width() - 32.0, 16.0),
@@ -2447,6 +2632,7 @@ impl eframe::App for MainWindow {
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.pump_inputs();
         eframe::egui::CentralPanel::default()
             .frame(eframe::egui::Frame::NONE)
             .show(ui, |ui: &mut Ui| self.show(ui));
@@ -2455,12 +2641,34 @@ impl eframe::App for MainWindow {
         self.show_magnet_dialog(&ctx);
         self.show_remove_dialog(&ctx);
         self.show_error(&ctx);
-        let delete = ctx.input(|input| input.key_pressed(eframe::egui::Key::Delete));
+        self.pump_inputs();
+        if ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape)) {
+            if self.error_dialog.is_some() {
+                self.error_dialog = None;
+            } else if self.remove_dialog.is_some() {
+                self.remove_dialog = None;
+            } else if self.magnet_dialog.is_some() {
+                self.magnet_dialog = None;
+            } else if self.add_dialog.is_some() {
+                self.add_dialog = None;
+            } else if self.screen == Screen::Settings {
+                self.settings_dialog = None;
+                self.screen = Screen::Main;
+            }
+        }
+        let main_shortcuts = self.screen == Screen::Main
+            && self.add_dialog.is_none()
+            && self.magnet_dialog.is_none()
+            && self.remove_dialog.is_none()
+            && self.error_dialog.is_none();
+        let delete = main_shortcuts
+            && !ctx.text_edit_focused()
+            && ctx.input(|input| input.key_pressed(eframe::egui::Key::Delete));
         if delete && !self.selected.is_empty() {
             self.remove_dialog = Some((self.selected_hashes(), false));
         }
-        let open =
-            ctx.input(|input| input.modifiers.ctrl && input.key_pressed(eframe::egui::Key::O));
+        let open = main_shortcuts
+            && ctx.input(|input| input.modifiers.ctrl && input.key_pressed(eframe::egui::Key::O));
         if open {
             self.open_torrent_files();
         }
@@ -2470,13 +2678,138 @@ impl eframe::App for MainWindow {
         if let Some(gl) = gl {
             self.backdrop_blur.destroy(gl);
         }
-        self.engine.stop();
+        let _ = self.engine.stop_with_timeout(Duration::from_secs(2));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bcode::{self, BValue};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "pure-torrent-ui-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn test_window() -> (TestDir, MainWindow) {
+        let dir = TestDir::new();
+        let engine = Engine::new(Some(dir.0.join("state"))).unwrap();
+        (dir, MainWindow::new(engine, false))
+    }
+
+    fn torrent_file(dir: &Path, _byte: u8, name: &str) -> PathBuf {
+        let info = BValue::Dict(BTreeMap::from([
+            (b"name".to_vec(), BValue::Bytes(name.as_bytes().to_vec())),
+            (b"piece length".to_vec(), BValue::Int(16_384)),
+            (b"pieces".to_vec(), BValue::Bytes(vec![0; 20])),
+            (b"length".to_vec(), BValue::Int(1)),
+        ]));
+        let meta = TorrentMeta::from_info_bytes(&bcode::encode(&info)).unwrap();
+        let path = dir.join(format!("{name}.torrent"));
+        fs::write(&path, meta.to_torrent_bytes()).unwrap();
+        path
+    }
+
+    fn snapshot(hash: &str) -> Snapshot {
+        Snapshot {
+            hash: hash.into(),
+            name: hash.into(),
+            state: STATE_DOWNLOADING.into(),
+            progress: 0.0,
+            size: 0,
+            total_size: 0,
+            done: 0,
+            dl: 0,
+            ul: 0,
+            peers: 0,
+            seeds: 0,
+            eta: -1,
+            paused: false,
+            sequential: false,
+            save_path: String::new(),
+            error: String::new(),
+        }
+    }
+
+    #[test]
+    fn interactive_inputs_open_one_at_a_time() {
+        let (dir, mut window) = test_window();
+        let first = torrent_file(&dir.0, 1, "first");
+        let second = torrent_file(&dir.0, 2, "second");
+        window.add_torrent_path(first, true);
+        window.add_torrent_path(second, true);
+        assert!(window.error_dialog.is_none(), "{:?}", window.error_dialog);
+        assert_eq!(window.add_dialog.as_ref().unwrap().title, "first");
+        assert_eq!(window.pending_inputs.len(), 1);
+        window.add_magnet_interactive(format!("magnet:?xt=urn:btih:{}", "03".repeat(20)), true);
+        assert_eq!(window.pending_inputs.len(), 2);
+
+        window.add_dialog = None;
+        window.pump_inputs();
+        assert_eq!(window.add_dialog.as_ref().unwrap().title, "second");
+        assert_eq!(window.pending_inputs.len(), 1);
+        window.add_dialog = None;
+        window.pump_inputs();
+        assert!(window.magnet_dialog.is_some());
+        assert!(window.pending_inputs.is_empty());
+    }
+
+    #[test]
+    fn shift_selection_covers_visible_range() {
+        let (_dir, mut window) = test_window();
+        window.visible_order = ["a", "b", "c", "d"].map(str::to_owned).into();
+        window.select_row("b", Default::default());
+        window.select_row(
+            "d",
+            eframe::egui::Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            window.selected,
+            HashSet::from(["b".into(), "c".into(), "d".into()])
+        );
+        assert_eq!(window.selection_anchor.as_deref(), Some("b"));
+        window.select_row(
+            "a",
+            eframe::egui::Modifiers {
+                shift: true,
+                ctrl: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(window.selected.len(), 4);
+    }
+
+    #[test]
+    fn context_actions_keep_selected_group() {
+        let (_dir, mut window) = test_window();
+        window.snapshots = vec![snapshot("a"), snapshot("b"), snapshot("c")];
+        window.selected = HashSet::from(["a".into(), "b".into()]);
+        assert_eq!(window.context_hashes("a"), vec!["a", "b"]);
+        assert_eq!(window.context_hashes("c"), vec!["c"]);
+    }
 
     #[test]
     fn folder_selection_updates_all_descendants() {

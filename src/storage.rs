@@ -130,8 +130,13 @@ impl Storage {
         self.lock().handles.clear();
     }
 
-    /// Данные и так уходят в систему сразу (без буферизации) — метод для симметрии с flush().
-    pub fn flush(&self) {}
+    pub fn flush(&self) {
+        let mut inner = self.lock();
+        for file in inner.handles.values_mut() {
+            let _ = file.flush();
+            let _ = file.sync_data();
+        }
+    }
 
     pub fn written(&self) -> u64 {
         self.lock().written
