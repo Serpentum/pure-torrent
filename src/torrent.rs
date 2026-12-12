@@ -30,9 +30,10 @@ pub struct FileEntry {
 
 fn sanitize(path: &str) -> Result<String, MetaError> {
     let normalized = path.replace('\\', "/");
-    let parts: Vec<&str> = normalized
+    let parts: Vec<String> = normalized
         .split('/')
         .filter(|p| !p.is_empty() && *p != "." && *p != "..")
+        .map(|part| part.replace(':', "_"))
         .collect();
     if parts.is_empty() {
         return Err(MetaError("пустой путь файла в торренте".into()));
@@ -90,6 +91,7 @@ pub struct TorrentMeta {
     pub info_raw: Vec<u8>,
     pub total_size: u64,
     pub num_pieces: usize,
+    pub multi_file: bool,
 }
 
 impl TorrentMeta {
@@ -106,6 +108,10 @@ impl TorrentMeta {
     ) -> Self {
         let total_size = files.last().map_or(0, |f| f.offset + f.length);
         let num_pieces = pieces.len();
+        let multi_file = files.len() > 1
+            || bcode::decode_prefix(&info_raw, 0)
+                .ok()
+                .is_some_and(|(info, _)| info.has(b"files"));
         TorrentMeta {
             info_hash,
             name,
@@ -117,6 +123,7 @@ impl TorrentMeta {
             info_raw,
             total_size,
             num_pieces,
+            multi_file,
         }
     }
 
@@ -202,7 +209,7 @@ fn build(
         Some(BValue::Int(n)) if *n > 0 => *n as u64,
         _ => return Err(MetaError("нет piece length".into())),
     };
-    let pieces = match info.get(b"pieces") {
+    let pieces: Vec<[u8; 20]> = match info.get(b"pieces") {
         Some(BValue::Bytes(blob)) if !blob.is_empty() && blob.len() % 20 == 0 => blob
             .chunks_exact(20)
             .map(|c| {
@@ -234,6 +241,14 @@ fn build(
     } else {
         files
     };
+
+    let total_size = files.last().map_or(0, |file| file.offset + file.length);
+    let expected_pieces = total_size.div_ceil(piece_length) as usize;
+    if pieces.len() != expected_pieces && !(total_size == 0 && pieces.len() == 1) {
+        return Err(MetaError(
+            "число кусков не соответствует размеру файлов".into(),
+        ));
+    }
 
     let mut urls: Vec<&[u8]> = Vec::new();
     if let Some(BValue::Bytes(u)) = top.get(b"announce") {
@@ -496,7 +511,7 @@ mod tests {
         assert_eq!(sanitize("a/b/c.bin").unwrap(), "a/b/c.bin");
         assert_eq!(sanitize("../../etc/passwd").unwrap(), "etc/passwd");
         assert_eq!(sanitize("/abs/./x/").unwrap(), "abs/x");
-        assert_eq!(sanitize("C:\\dir\\file.txt").unwrap(), "C:/dir/file.txt");
+        assert_eq!(sanitize("C:\\dir\\file.txt").unwrap(), "C_/dir/file.txt");
         assert_eq!(
             sanitize("..").unwrap_err().0,
             "пустой путь файла в торренте"
@@ -526,6 +541,7 @@ mod tests {
         );
         assert_eq!(meta.trackers, vec!["http://tracker/announce".to_string()]);
         assert!(!meta.private);
+        assert!(!meta.multi_file);
         // info_hash — SHA-1 ровно тех байт, что лежат в файле под ключом info
         let (start, end) = bcode::dict_value_span(&data, b"info").unwrap().unwrap();
         assert_eq!(&data[start..end], &meta.info_raw[..]);
@@ -580,6 +596,7 @@ mod tests {
         let meta = TorrentMeta::from_bytes(&data).unwrap();
         assert_eq!(meta.name, "pack");
         assert_eq!(meta.total_size, 150);
+        assert!(meta.multi_file);
         let paths: Vec<&FileEntry> = meta.files.iter().collect();
         assert_eq!(
             paths,
@@ -610,6 +627,46 @@ mod tests {
                 "udp://three/announce"
             ]
         );
+    }
+
+    #[test]
+    fn single_entry_multi_file_structure_is_preserved() {
+        let mut info = match info_dict(b"pack", 100, 100, 1) {
+            BValue::Dict(map) => map,
+            _ => unreachable!(),
+        };
+        info.remove(b"length".as_slice());
+        info.insert(
+            b"files".to_vec(),
+            BValue::List(vec![dict(vec![
+                (b"length", 100u64.into()),
+                (b"path", BValue::List(vec![bytes(b"archive.zip")])),
+            ])]),
+        );
+        let meta =
+            TorrentMeta::from_bytes(&bcode::encode(&dict(vec![(b"info", BValue::Dict(info))])))
+                .unwrap();
+        assert!(meta.multi_file);
+        assert_eq!(meta.files.len(), 1);
+    }
+
+    #[test]
+    fn piece_count_must_match_the_data_size() {
+        for pieces in [2usize, 4] {
+            let mut blob = Vec::new();
+            for i in 0..pieces {
+                blob.extend_from_slice(&[i as u8; 20]);
+            }
+            let info = dict(vec![
+                (b"name", bytes(b"hello.bin")),
+                (b"piece length", 1024u64.into()),
+                (b"pieces", bytes(&blob)),
+                (b"length", 3000u64.into()),
+            ]);
+            let error =
+                TorrentMeta::from_bytes(&bcode::encode(&dict(vec![(b"info", info)]))).unwrap_err();
+            assert_eq!(error.0, "число кусков не соответствует размеру файлов");
+        }
     }
 
     #[test]

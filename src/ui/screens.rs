@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{
     Align, Align2, Color32, FontId, Id, Layout, Rect, Response, Sense, Shadow, Stroke, StrokeKind,
-    TextEdit, Ui, UiBuilder, Vec2, ViewportCommand, pos2,
+    TextEdit, TextStyle, Ui, UiBuilder, Vec2, ViewportCommand, pos2,
 };
 
 use crate::engine::{
@@ -169,6 +169,7 @@ struct AddDialog {
     subdirectory: String,
     sequential: bool,
     start_now: bool,
+    closing: bool,
 }
 
 impl AddDialog {
@@ -197,6 +198,7 @@ impl AddDialog {
             subdirectory,
             sequential: false,
             start_now: true,
+            closing: false,
         }
     }
 
@@ -234,6 +236,7 @@ struct MagnetDialog {
     sequential: bool,
     start_now: bool,
     error: Option<String>,
+    closing: bool,
 }
 
 impl MagnetDialog {
@@ -246,6 +249,7 @@ impl MagnetDialog {
             sequential: false,
             start_now: true,
             error: None,
+            closing: false,
         }
     }
 
@@ -275,7 +279,14 @@ pub struct MainWindow {
     settings_dialog: Option<Settings>,
     magnet_dialog: Option<MagnetDialog>,
     remove_dialog: Option<(Vec<String>, bool)>,
+    remove_dialog_closing: bool,
     error_dialog: Option<String>,
+    error_dialog_closing: bool,
+    add_fade: f32,
+    magnet_fade: f32,
+    remove_fade: f32,
+    error_fade: f32,
+    modal_fade: f32,
     status: String,
     last_refresh: Instant,
     last_debug: Instant,
@@ -303,7 +314,14 @@ impl MainWindow {
             settings_dialog: None,
             magnet_dialog: None,
             remove_dialog: None,
+            remove_dialog_closing: false,
             error_dialog: None,
+            error_dialog_closing: false,
+            add_fade: 0.0,
+            magnet_fade: 0.0,
+            remove_fade: 0.0,
+            error_fade: 0.0,
+            modal_fade: 0.0,
             status: String::new(),
             last_refresh: now.checked_sub(Duration::from_secs(2)).unwrap_or(now),
             last_debug: now,
@@ -480,7 +498,30 @@ impl MainWindow {
         }
     }
 
+    fn update_fades(&mut self, ctx: &eframe::egui::Context) {
+        let add_open = self
+            .add_dialog
+            .as_ref()
+            .is_some_and(|dialog| !dialog.closing);
+        let magnet_open = self
+            .magnet_dialog
+            .as_ref()
+            .is_some_and(|dialog| !dialog.closing);
+        let remove_open = self.remove_dialog.is_some() && !self.remove_dialog_closing;
+        let error_open = self.error_dialog.is_some() && !self.error_dialog_closing;
+        self.add_fade = ctx.animate_bool_with_time(Id::unique("fade-add"), add_open, 0.16);
+        self.magnet_fade = ctx.animate_bool_with_time(Id::unique("fade-magnet"), magnet_open, 0.16);
+        self.remove_fade = ctx.animate_bool_with_time(Id::unique("fade-remove"), remove_open, 0.16);
+        self.error_fade = ctx.animate_bool_with_time(Id::unique("fade-error"), error_open, 0.16);
+        self.modal_fade = ctx.animate_bool_with_time(
+            Id::unique("fade-modal-backdrop"),
+            add_open || magnet_open || remove_open || error_open,
+            0.18,
+        );
+    }
+
     fn show(&mut self, ui: &mut Ui) {
+        self.update_fades(ui.ctx());
         paint_background(ui);
         let app_rect = ui.max_rect();
         let shadow = Shadow {
@@ -503,20 +544,26 @@ impl MainWindow {
             self.titlebar(ui);
             match self.screen {
                 Screen::Settings => self.settings_screen(ui),
+                Screen::Main if !self.engine.is_ready() && self.snapshots.is_empty() => {
+                    self.loading_screen(ui)
+                }
                 Screen::Main if self.snapshots.is_empty() => self.empty_screen(ui),
                 Screen::Main => self.main_screen(ui),
             }
         });
         self.resize_handles(ui);
         self.drop_overlay(ui);
-        if self.add_dialog.is_some()
+        let modal_present = self.add_dialog.is_some()
             || self.magnet_dialog.is_some()
             || self.remove_dialog.is_some()
-            || self.error_dialog.is_some()
-        {
+            || self.error_dialog.is_some();
+        if self.modal_fade > 0.001 || modal_present {
             self.backdrop_blur.paint(ui, ui.max_rect(), 20.0);
-            ui.painter()
-                .rect_filled(ui.max_rect(), 0.0, rgba(0x0A0C12A6));
+            ui.painter().rect_filled(
+                ui.max_rect(),
+                0.0,
+                rgba(0x0A0C12A6).gamma_multiply(self.modal_fade),
+            );
         }
     }
 
@@ -648,6 +695,39 @@ impl MainWindow {
         ui.add_space(TITLEBAR_HEIGHT);
     }
 
+    fn loading_screen(&self, ui: &mut Ui) {
+        let hero = Rect::from_center_size(ui.max_rect().center(), Vec2::new(400.0, 240.0));
+        ui.scope_builder(UiBuilder::new().max_rect(hero), |ui: &mut Ui| {
+            ui.with_layout(Layout::top_down(Align::Center), |ui: &mut Ui| {
+                let (spinner_rect, _) = ui.allocate_exact_size(Vec2::splat(48.0), Sense::hover());
+                let center = spinner_rect.center();
+                ui.painter()
+                    .circle_stroke(center, 18.0, Stroke::new(3.0, ACCENT_SOFT));
+                let start = ui.ctx().input(|input| input.time) as f32 * 3.0;
+                let points = (0..=24)
+                    .map(|step| {
+                        let angle = start + step as f32 / 24.0 * std::f32::consts::TAU * 0.75;
+                        center + Vec2::new(angle.cos(), angle.sin()) * 18.0
+                    })
+                    .collect();
+                ui.painter().add(eframe::egui::Shape::line(
+                    points,
+                    Stroke::new(3.0, ACCENT_PRIMARY),
+                ));
+                ui.add_space(24.0);
+                ui.label(text("Восстанавливаем раздачи", 20.0, 700, TEXT_PRIMARY));
+                ui.add_space(12.0);
+                ui.label(text(
+                    "Загружаем сохранённый список и состояние файлов",
+                    13.0,
+                    400,
+                    TEXT_SECONDARY,
+                ));
+                ui.ctx().request_repaint_after(Duration::from_millis(33));
+            });
+        });
+    }
+
     fn empty_screen(&mut self, ui: &mut Ui) {
         let hero = Rect::from_center_size(ui.max_rect().center(), Vec2::new(400.0, 380.0));
         ui.scope_builder(UiBuilder::new().max_rect(hero), |ui: &mut Ui| {
@@ -659,7 +739,7 @@ impl MainWindow {
                 Rect::from_center_size(icon_rect.center(), Vec2::splat(36.0)),
                 |ui: &mut Ui| app_icon(ui, 36.0),
             );
-            ui.add_space(24.0);
+            ui.add_space(36.0);
             ui.label(text("Пока нет ни одной раздачи", 20.0, 700, TEXT_PRIMARY));
             ui.add_space(12.0);
             ui.label(
@@ -1221,49 +1301,70 @@ impl MainWindow {
     }
 
     fn context_menu(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
-        let hashes = self.context_hashes(&snapshot.hash);
-        if snapshot.paused {
-            if ui.button("Продолжить").clicked() {
+        ui.scope(|ui: &mut Ui| {
+            ui.set_min_width(208.0);
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+            ui.spacing_mut().button_padding = Vec2::new(8.0, 4.0);
+            ui.spacing_mut().interact_size.y = 26.0;
+            let style = ui.style_mut();
+            style
+                .text_styles
+                .insert(TextStyle::Button, FontId::new(13.0, manrope(500)));
+            style
+                .text_styles
+                .insert(TextStyle::Body, FontId::new(13.0, manrope(400)));
+            for widget in [
+                &mut style.visuals.widgets.inactive,
+                &mut style.visuals.widgets.hovered,
+                &mut style.visuals.widgets.active,
+            ] {
+                widget.corner_radius = eframe::egui::CornerRadius::same(6);
+            }
+
+            let hashes = self.context_hashes(&snapshot.hash);
+            if snapshot.paused {
+                if ui.button("Продолжить").clicked() {
+                    for hash in &hashes {
+                        self.engine.resume(hash);
+                    }
+                    ui.close();
+                }
+            } else if ui.button("Пауза").clicked() {
                 for hash in &hashes {
-                    self.engine.resume(hash);
+                    self.engine.pause(hash);
                 }
                 ui.close();
             }
-        } else if ui.button("Пауза").clicked() {
-            for hash in &hashes {
-                self.engine.pause(hash);
+            let mut sequential = snapshot.sequential;
+            if ui
+                .checkbox(&mut sequential, "Последовательная загрузка")
+                .changed()
+            {
+                for hash in &hashes {
+                    self.engine.set_sequential(hash, sequential);
+                }
             }
-            ui.close();
-        }
-        let mut sequential = snapshot.sequential;
-        if ui
-            .checkbox(&mut sequential, "Последовательная загрузка")
-            .changed()
-        {
-            for hash in &hashes {
-                self.engine.set_sequential(hash, sequential);
+            if ui.button("Перепроверить файлы").clicked() {
+                for hash in &hashes {
+                    self.engine.force_recheck(hash);
+                }
+                ui.close();
             }
-        }
-        if ui.button("Перепроверить файлы").clicked() {
-            for hash in &hashes {
-                self.engine.force_recheck(hash);
+            ui.separator();
+            if ui.button("Открыть папку").clicked() {
+                Self::open_folder(&snapshot.save_path);
+                ui.close();
             }
-            ui.close();
-        }
-        ui.separator();
-        if ui.button("Открыть папку").clicked() {
-            Self::open_folder(&snapshot.save_path);
-            ui.close();
-        }
-        if ui.button("Копировать magnet-ссылку").clicked() {
-            self.copy_magnet(ui.ctx(), &snapshot.hash);
-            ui.close();
-        }
-        ui.separator();
-        if ui.button("Удалить…").clicked() {
-            self.remove_dialog = Some((hashes, false));
-            ui.close();
-        }
+            if ui.button("Копировать magnet-ссылку").clicked() {
+                self.copy_magnet(ui.ctx(), &snapshot.hash);
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Удалить…").clicked() {
+                self.remove_dialog = Some((hashes, false));
+                ui.close();
+            }
+        });
     }
 
     fn statusbar(&self, ui: &mut Ui, empty: bool) {
@@ -1359,15 +1460,19 @@ impl MainWindow {
 
     fn drop_overlay(&self, ui: &mut Ui) {
         let hovered = ui.input(|input| !input.raw.hovered_files.is_empty());
-        if !hovered {
+        let fade = ui
+            .ctx()
+            .animate_bool_with_time(Id::unique("fade-drop-overlay"), hovered, 0.18);
+        if fade <= 0.001 {
             return;
         }
         let rect = ui.max_rect();
         self.backdrop_blur.paint(ui, rect, 14.0);
-        ui.painter().rect_filled(rect, 0.0, rgba(0x0A0C12A6));
-        let border = rect.shrink(32.0);
-        dashed_rect(ui, border, 2.0, rgba(0x5CC8FF80));
         ui.scope_builder(UiBuilder::new().max_rect(rect), |ui: &mut Ui| {
+            ui.set_opacity(fade);
+            ui.painter().rect_filled(rect, 0.0, rgba(0x0A0C12A6));
+            let border = rect.shrink(32.0);
+            dashed_rect(ui, border, 2.0, rgba(0x5CC8FF80));
             let center = rect.center();
             let icon_center = center - Vec2::new(0.0, 36.0);
             ui.painter().circle_filled(icon_center, 48.0, ACCENT_SOFT);
@@ -1416,13 +1521,21 @@ fn radial_glow(ui: &mut Ui, center: eframe::egui::Pos2, radius: f32, color: Colo
 
 fn bulk_action_at(ui: &mut Ui, rect: Rect, label: &str, glyph: Icon, danger: bool) -> Response {
     let response = ui.interact(rect, Id::unique(("bulk-action", label)), Sense::click());
+    let hover =
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.10);
+    let pressed = ui.ctx().animate_bool_with_time(
+        response.id.with("pressed"),
+        response.is_pointer_button_down_on(),
+        0.08,
+    );
     let color = if danger { STATUS_RED } else { TEXT_PRIMARY };
     let fill = if danger {
-        STATUS_RED.gamma_multiply(if response.hovered() { 0.18 } else { 0.12 })
-    } else if response.hovered() {
-        ACCENT_SOFT
+        STATUS_RED.gamma_multiply(0.12 + 0.06 * hover + 0.08 * pressed)
     } else {
         rgba(0xFFFFFF0A)
+            .lerp_to_gamma(ACCENT_SOFT, hover)
+            .lerp_to_gamma(ACCENT_PRIMARY.gamma_multiply(0.22), pressed)
     };
     ui.painter().rect_filled(rect, 15.0, fill);
     ui.painter().rect_stroke(
@@ -1462,30 +1575,32 @@ fn nav_item_at(
     count: usize,
     selected: bool,
 ) -> Response {
-    let color = if selected {
-        ACCENT_PRIMARY
-    } else {
-        TEXT_SECONDARY
-    };
-    ui.painter().rect_filled(
-        rect,
-        10.0,
-        if selected {
-            ACCENT_SOFT
-        } else {
-            Color32::TRANSPARENT
-        },
+    let response = ui.interact(rect, Id::unique(label), Sense::click());
+    let hover =
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+    let selection = ui
+        .ctx()
+        .animate_bool_with_time(response.id.with("selected"), selected, 0.14);
+    let pressed = ui.ctx().animate_bool_with_time(
+        response.id.with("pressed"),
+        response.is_pointer_button_down_on(),
+        0.08,
     );
+    let color = TEXT_SECONDARY
+        .lerp_to_gamma(ACCENT_PRIMARY, selection)
+        .lerp_to_gamma(TEXT_PRIMARY, hover * (1.0 - selection));
+    let fill = Color32::TRANSPARENT
+        .lerp_to_gamma(SURFACE_GLASS, hover * 0.7)
+        .lerp_to_gamma(ACCENT_SOFT, selection)
+        .lerp_to_gamma(ACCENT_PRIMARY.gamma_multiply(0.18), pressed);
+    ui.painter().rect_filled(rect, 10.0, fill);
     ui.painter().rect_stroke(
         rect,
         10.0,
         Stroke::new(
             1.0,
-            if selected {
-                rgba(0x5CC8FF33)
-            } else {
-                Color32::TRANSPARENT
-            },
+            Color32::TRANSPARENT.lerp_to_gamma(rgba(0x5CC8FF33), selection),
         ),
         StrokeKind::Inside,
     );
@@ -1509,10 +1624,10 @@ fn nav_item_at(
             Align2::RIGHT_CENTER,
             count.to_string(),
             FontId::new(12.0, jetbrains(400)),
-            if selected { ACCENT_PRIMARY } else { TEXT_DIM },
+            TEXT_DIM.lerp_to_gamma(ACCENT_PRIMARY, selection),
         );
     }
-    ui.interact(rect, Id::unique(label), Sense::click())
+    response
 }
 
 fn speed_cell_at(ui: &mut Ui, rect: Rect, snapshot: &Snapshot, x: f32) {
@@ -1778,6 +1893,8 @@ impl MainWindow {
         let Some(dialog) = &mut self.add_dialog else {
             return;
         };
+        let fade = self.add_fade;
+        let closing = dialog.closing;
         let mut open = true;
         let mut accept = false;
         let mut cancel = false;
@@ -1787,8 +1904,16 @@ impl MainWindow {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .fixed_size([640.0, 680.0])
+            .fixed_size([640.0, 760.0])
+            .frame(
+                eframe::egui::Frame::window(&ctx.style_of(eframe::egui::Theme::Dark))
+                    .multiply_with_opacity(fade),
+            )
             .show(ctx, |ui: &mut Ui| {
+                ui.set_opacity(fade);
+                if closing {
+                    ui.disable();
+                }
                 ui.label(text("Настройка раздачи", 20.0, 700, TEXT_PRIMARY));
                 ui.add_space(4.0);
                 let total: u64 = dialog.files.iter().map(|(_, size)| *size).sum();
@@ -1856,7 +1981,7 @@ impl MainWindow {
                             }
                         });
                     });
-                    eframe::egui::ScrollArea::vertical().max_height(224.0).show(
+                    eframe::egui::ScrollArea::vertical().max_height(304.0).show(
                         ui,
                         |ui: &mut Ui| {
                             for node in dialog.roots.values() {
@@ -1900,7 +2025,7 @@ impl MainWindow {
                 ui.add_space(12.0);
                 ui.label(text("Сохранить в", 11.0, 600, TEXT_DIM));
                 path_controls(ui, &mut dialog.drive, &mut dialog.subdirectory);
-                ui.add_space(8.0);
+                ui.add_space(20.0);
                 checkbox(
                     ui,
                     &mut dialog.sequential,
@@ -1937,8 +2062,7 @@ impl MainWindow {
                     }
                 });
             });
-        if accept {
-            let dialog = self.add_dialog.take().unwrap();
+        if accept && !closing {
             let result = self.engine.add_torrent_file_with_pause(
                 &dialog.path,
                 Some(dialog.save_path()),
@@ -1952,9 +2076,16 @@ impl MainWindow {
                     }
                     self.status = "Добавлено".into();
                 }
-                Err(error) => self.error_dialog = Some(error.to_string()),
+                Err(error) => {
+                    self.error_dialog = Some(error.to_string());
+                    self.error_dialog_closing = false;
+                }
             }
-        } else if !open || cancel {
+            dialog.closing = true;
+        } else if (!open || cancel) && !closing {
+            dialog.closing = true;
+        }
+        if dialog.closing && self.add_fade <= 0.001 {
             self.add_dialog = None;
         }
     }
@@ -1963,6 +2094,8 @@ impl MainWindow {
         let Some(dialog) = &mut self.magnet_dialog else {
             return;
         };
+        let fade = self.magnet_fade;
+        let closing = dialog.closing;
         let mut open = true;
         let mut accept = false;
         let mut cancel = false;
@@ -1975,9 +2108,14 @@ impl MainWindow {
             .fixed_size([560.0, 560.0])
             .frame(
                 eframe::egui::Frame::window(&ctx.style_of(eframe::egui::Theme::Dark))
-                    .inner_margin(eframe::egui::Margin::ZERO),
+                    .inner_margin(eframe::egui::Margin::ZERO)
+                    .multiply_with_opacity(fade),
             )
             .show(ctx, |ui: &mut Ui| {
+                ui.set_opacity(fade);
+                if closing {
+                    ui.disable();
+                }
                 let origin = ui.max_rect().min;
                 ui.set_min_size(Vec2::new(560.0, 560.0));
                 ui.set_clip_rect(Rect::from_min_size(origin, Vec2::new(560.0, 560.0)));
@@ -2031,11 +2169,16 @@ impl MainWindow {
                         )
                     },
                 );
-                if uri_response.has_focus() {
+                let focus = ui.ctx().animate_bool_with_time(
+                    uri_response.id.with("focus"),
+                    uri_response.has_focus(),
+                    0.12,
+                );
+                if focus > 0.001 {
                     ui.painter().rect_stroke(
                         input,
                         12.0,
-                        Stroke::new(1.0, ACCENT_PRIMARY),
+                        Stroke::new(1.0, ACCENT_PRIMARY.gamma_multiply(focus)),
                         StrokeKind::Inside,
                     );
                 }
@@ -2055,7 +2198,7 @@ impl MainWindow {
                 );
                 ui.put(
                     Rect::from_min_size(meta.min + Vec2::new(16.0, 16.0), Vec2::splat(14.0)),
-                    |ui: &mut Ui| icon(ui, Icon::Spinner, 14.0, STATUS_AMBER),
+                    |ui: &mut Ui| metadata_spinner(ui, 14.0, STATUS_AMBER),
                 );
                 text_in_rect(
                     ui,
@@ -2181,32 +2324,39 @@ impl MainWindow {
                     accept = true;
                 }
             });
-        if accept {
+        if accept && !closing {
             let uri = dialog.uri.trim().to_string();
             match parse_magnet(&uri) {
                 Ok((Some(_), _, _)) => {
-                    let dialog = self.magnet_dialog.take().unwrap();
-                    match self.engine.add_magnet_with_pause(
+                    let result = self.engine.add_magnet_with_pause(
                         &uri,
                         Some(dialog.save_path()),
                         None,
                         !dialog.start_now,
-                    ) {
+                    );
+                    match result {
                         Ok(hash) => {
                             if dialog.sequential {
                                 self.engine.set_sequential(&hash, true);
                             }
                             self.status = "Магнит добавлен".into();
                         }
-                        Err(error) => self.error_dialog = Some(error.to_string()),
+                        Err(error) => {
+                            self.error_dialog = Some(error.to_string());
+                            self.error_dialog_closing = false;
+                        }
                     }
+                    dialog.closing = true;
                 }
                 Ok((None, _, _)) => {
                     dialog.error = Some("В ссылке нет info-hash. Добавление невозможно.".into());
                 }
                 Err(error) => dialog.error = Some(error.to_string()),
             }
-        } else if !open || cancel {
+        } else if (!open || cancel) && !closing {
+            dialog.closing = true;
+        }
+        if dialog.closing && self.magnet_fade <= 0.001 {
             self.magnet_dialog = None;
         }
     }
@@ -2215,6 +2365,8 @@ impl MainWindow {
         let Some((hashes, delete_files)) = &mut self.remove_dialog else {
             return;
         };
+        let fade = self.remove_fade;
+        let closing = self.remove_dialog_closing;
         let mut open = true;
         let mut confirm = false;
         let mut cancel = false;
@@ -2225,7 +2377,15 @@ impl MainWindow {
             .collapsible(false)
             .resizable(false)
             .fixed_size([480.0, 400.0])
+            .frame(
+                eframe::egui::Frame::window(&ctx.style_of(eframe::egui::Theme::Dark))
+                    .multiply_with_opacity(fade),
+            )
             .show(ctx, |ui: &mut Ui| {
+                ui.set_opacity(fade);
+                if closing {
+                    ui.disable();
+                }
                 ui.horizontal(|ui: &mut Ui| {
                     eframe::egui::Frame::new()
                         .fill(STATUS_RED.gamma_multiply(0.08))
@@ -2291,13 +2451,17 @@ impl MainWindow {
                     }
                 });
             });
-        if confirm {
-            let (hashes, delete_files) = self.remove_dialog.take().unwrap();
-            for hash in hashes {
-                self.engine.remove(&hash, delete_files);
+        if confirm && !closing {
+            for hash in hashes.iter() {
+                self.engine.remove(hash, *delete_files);
             }
-        } else if !open || cancel {
+            self.remove_dialog_closing = true;
+        } else if (!open || cancel) && !closing {
+            self.remove_dialog_closing = true;
+        }
+        if self.remove_dialog_closing && self.remove_fade <= 0.001 {
             self.remove_dialog = None;
+            self.remove_dialog_closing = false;
         }
     }
 
@@ -2305,6 +2469,8 @@ impl MainWindow {
         let Some(error) = self.error_dialog.clone() else {
             return;
         };
+        let fade = self.error_fade;
+        let closing = self.error_dialog_closing;
         let mut open = true;
         let mut dismiss = false;
         eframe::egui::Window::new("Не удалось добавить")
@@ -2313,15 +2479,27 @@ impl MainWindow {
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
+            .frame(
+                eframe::egui::Frame::window(&ctx.style_of(eframe::egui::Theme::Dark))
+                    .multiply_with_opacity(fade),
+            )
             .show(ctx, |ui: &mut Ui| {
+                ui.set_opacity(fade);
+                if closing {
+                    ui.disable();
+                }
                 ui.label(text(error, 13.0, 400, TEXT_PRIMARY));
                 ui.add_space(16.0);
                 if button(ui, "OK", ButtonVariant::Secondary).clicked() {
                     dismiss = true;
                 }
             });
-        if !open || dismiss {
+        if (!open || dismiss) && !closing {
+            self.error_dialog_closing = true;
+        }
+        if self.error_dialog_closing && self.error_fade <= 0.001 {
             self.error_dialog = None;
+            self.error_dialog_closing = false;
         }
     }
 
@@ -2382,6 +2560,20 @@ fn glass_card(ui: &mut Ui, rect: Rect, blur: &BackdropBlur, content: impl FnOnce
     ui.scope_builder(UiBuilder::new().max_rect(rect), content);
 }
 
+fn settings_label_with_help(ui: &mut Ui, position: eframe::egui::Pos2, label: &str, tooltip: &str) {
+    let font = FontId::new(13.0, manrope(400));
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, TEXT_PRIMARY);
+    let label_size = galley.size();
+    ui.painter().galley(position, galley, TEXT_PRIMARY);
+    help_icon_at(
+        ui,
+        position + Vec2::new(label_size.x + 16.0, label_size.y / 2.0),
+        tooltip,
+    );
+}
+
 fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16) {
     let origin = ui.max_rect().min;
     let width = ui.max_rect().width();
@@ -2399,18 +2591,29 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         FontId::new(11.0, manrope(600)),
         TEXT_DIM,
     );
-    ui.put(
-        Rect::from_min_size(
-            origin + Vec2::new(20.0, 78.0),
-            Vec2::new(width - 152.0, 44.0),
-        ),
-        |ui: &mut Ui| {
-            ui.add(
-                TextEdit::singleline(&mut settings.download_dir)
-                    .font(FontId::new(13.0, jetbrains(400))),
-            )
-        },
+    let input_rect = Rect::from_min_size(
+        origin + Vec2::new(20.0, 78.0),
+        Vec2::new(width - 152.0, 44.0),
     );
+    let input_response = ui.put(input_rect, |ui: &mut Ui| {
+        ui.add(
+            TextEdit::singleline(&mut settings.download_dir)
+                .font(FontId::new(13.0, jetbrains(400))),
+        )
+    });
+    let focus = ui.ctx().animate_bool_with_time(
+        input_response.id.with("focus"),
+        input_response.has_focus(),
+        0.12,
+    );
+    if focus > 0.001 {
+        ui.painter().rect_stroke(
+            input_rect,
+            12.0,
+            Stroke::new(1.0, ACCENT_PRIMARY.gamma_multiply(focus)),
+            StrokeKind::Inside,
+        );
+    }
     if ui
         .put(
             Rect::from_min_size(
@@ -2476,12 +2679,11 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         |ui: &mut Ui| ui.add(eframe::egui::DragValue::new(&mut settings.max_peers).range(5..=200)),
     );
     card_divider(ui, origin, 306.0);
-    ui.painter().text(
+    settings_label_with_help(
+        ui,
         origin + Vec2::new(20.0, 328.0),
-        Align2::LEFT_TOP,
         "Включить DHT, после перезапуска",
-        FontId::new(13.0, manrope(400)),
-        TEXT_PRIMARY,
+        "Помогает находить людей, у которых есть нужные файлы, даже если сервер торрента не отвечает.\n\nОбычно лучше оставить включённым. В некоторых закрытых торрентах эта функция не работает. Чтобы изменить настройку, перезапустите приложение.",
     );
     ui.painter().text(
         origin + Vec2::new(20.0, 352.0),
@@ -2497,12 +2699,11 @@ fn general_settings_card(ui: &mut Ui, settings: &mut Settings, actual_port: u16)
         ),
         |ui: &mut Ui| toggle(ui, &mut settings.enable_dht),
     );
-    ui.painter().text(
+    settings_label_with_help(
+        ui,
         origin + Vec2::new(20.0, 382.0),
-        Align2::LEFT_TOP,
         "MSE-шифрование протокола",
-        FontId::new(13.0, manrope(400)),
-        TEXT_PRIMARY,
+        "Помогает скрыть от интернет-провайдера, что именно вы скачиваете.\n\nЭто не делает вас анонимным и не заменяет VPN. Обычно лучше оставить включённым. Если другой клиент не поддерживает этот режим, PureTorrent попробует подключиться обычным способом.",
     );
     ui.put(
         Rect::from_min_size(
@@ -2536,7 +2737,7 @@ fn speed_settings_card(ui: &mut Ui, settings: &mut Settings) {
     ui.painter().text(
         origin + Vec2::new(20.0, 44.0),
         Align2::LEFT_TOP,
-        "КБ/с, 0 — без лимита, максимум 10 000 000",
+        "МБ/с, 0 — без лимита, максимум 1000",
         FontId::new(11.0, manrope(400)),
         TEXT_DIM,
     );
@@ -2566,9 +2767,35 @@ fn speed_settings_card(ui: &mut Ui, settings: &mut Settings) {
     let galley = ui.painter().layout_job(hint);
     ui.painter()
         .galley(origin + Vec2::new(44.0, 232.0), galley, TEXT_SECONDARY);
+    card_divider(ui, origin, 306.0);
+    settings_label_with_help(
+        ui,
+        origin + Vec2::new(20.0, 328.0),
+        "Пауза после завершения загрузки",
+        "Когда все файлы будут скачаны, раздача автоматически остановится. Файлы останутся на компьютере, но другие люди не смогут скачивать их у вас. Так можно экономить интернет-трафик. Раздачу можно возобновить вручную.",
+    );
+    ui.painter().text(
+        origin + Vec2::new(20.0, 352.0),
+        Align2::LEFT_TOP,
+        "Не раздавать файлы после полной загрузки",
+        FontId::new(11.0, manrope(400)),
+        TEXT_DIM,
+    );
+    ui.put(
+        Rect::from_min_size(
+            origin + Vec2::new(width - 64.0, 327.0),
+            Vec2::new(44.0, 26.0),
+        ),
+        |ui: &mut Ui| toggle(ui, &mut settings.pause_on_complete),
+    );
+}
+
+fn format_speed_limit(value_kbs: u64) -> String {
+    format!("{:.1} МБ/с", value_kbs as f64 / 1024.0).replace('.', ",")
 }
 
 fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, value: &mut u64) {
+    *value = (*value).min(MAX_SPEED_LIMIT_KBS);
     let width = ui.max_rect().width();
     let value_x = width - 244.0;
     text_in_rect(
@@ -2586,7 +2813,7 @@ fn speed_limit_at(ui: &mut Ui, origin: eframe::egui::Pos2, label: &str, y: f32, 
         &if *value == 0 {
             "Без лимита".into()
         } else {
-            format!("{value} КБ/с")
+            format_speed_limit(*value)
         },
         FontId::new(13.0, jetbrains(500)),
         TEXT_PRIMARY,
@@ -2619,11 +2846,19 @@ fn path_controls_at(ui: &mut Ui, rect: Rect, drive: &mut String, subdirectory: &
             .to_string_lossy()
             .into_owned()
     };
-    ui.painter().rect_filled(rect, 12.0, SURFACE_PANEL);
+    let response = ui.interact(rect, Id::unique("save-path"), Sense::click());
+    let hover =
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+    ui.painter().rect_filled(
+        rect,
+        12.0,
+        SURFACE_PANEL.lerp_to_gamma(ACCENT_SOFT, hover * 0.6),
+    );
     ui.painter().rect_stroke(
         rect,
         12.0,
-        Stroke::new(1.0, BORDER_GLASS),
+        Stroke::new(1.0, BORDER_GLASS.lerp_to_gamma(ACCENT_PRIMARY, hover * 0.7)),
         StrokeKind::Inside,
     );
     ui.put(
@@ -2649,10 +2884,7 @@ fn path_controls_at(ui: &mut Ui, rect: Rect, drive: &mut String, subdirectory: &
         ),
         |ui: &mut Ui| icon(ui, Icon::ChevronDown, 12.0, TEXT_DIM),
     );
-    if ui
-        .interact(rect, Id::unique("save-path"), Sense::click())
-        .clicked()
-    {
+    if response.clicked() {
         let initial = if subdirectory.trim().is_empty() {
             PathBuf::from(&*drive)
         } else {
@@ -2696,10 +2928,10 @@ fn show_file_node_inner(
         [row.left_bottom(), row.right_bottom()],
         Stroke::new(1.0, BORDER_SOFT),
     );
-    let indent = depth as f32 * 18.0;
+    let indent = depth as f32 * 26.0;
     if ui
         .put(
-            Rect::from_min_size(row.min + Vec2::new(14.0 + indent, 11.0), Vec2::splat(18.0)),
+            Rect::from_min_size(row.min + Vec2::new(14.0, 11.0), Vec2::splat(18.0)),
             |ui: &mut Ui| checkbox_with_state(ui, state, "", true),
         )
         .clicked()
@@ -2713,11 +2945,35 @@ fn show_file_node_inner(
             }
         }
     }
+    for level in 0..depth {
+        let x = row.left() + 53.0 + level as f32 * 26.0;
+        ui.painter().line_segment(
+            [pos2(x, row.top()), pos2(x, row.bottom())],
+            Stroke::new(1.0, rgba(0xFFFFFF14)),
+        );
+    }
     let folder = !node.children.is_empty();
     let expanded_id = Id::unique((&node.name, node.size, node.file_index));
     let expanded = ui
         .data(|data| data.get_temp::<bool>(expanded_id))
         .unwrap_or(true);
+    if folder {
+        ui.put(
+            Rect::from_min_size(row.min + Vec2::new(44.0 + indent, 13.0), Vec2::splat(12.0)),
+            |ui: &mut Ui| {
+                icon(
+                    ui,
+                    if expanded {
+                        Icon::ChevronDown
+                    } else {
+                        Icon::ChevronRight
+                    },
+                    12.0,
+                    TEXT_DIM,
+                )
+            },
+        );
+    }
     let glyph = if folder {
         if expanded {
             Icon::FolderOpen
@@ -2738,7 +2994,7 @@ fn show_file_node_inner(
         }
     };
     ui.put(
-        Rect::from_min_size(row.min + Vec2::new(44.0 + indent, 13.0), Vec2::splat(14.0)),
+        Rect::from_min_size(row.min + Vec2::new(68.0 + indent, 13.0), Vec2::splat(14.0)),
         |ui: &mut Ui| icon(ui, glyph, 14.0, TEXT_SECONDARY),
     );
     let name = if folder {
@@ -2747,13 +3003,14 @@ fn show_file_node_inner(
         node.name.clone()
     };
     let name_rect = Rect::from_min_size(
-        row.min + Vec2::new(66.0 + indent, 8.0),
-        Vec2::new(row.width() - 180.0 - indent, 20.0),
+        row.min + Vec2::new(94.0 + indent, 8.0),
+        Vec2::new(row.width() - 196.0 - indent, 20.0),
     );
-    ui.painter().text(
+    text_ellipsized(
+        ui.painter(),
         name_rect.min,
-        Align2::LEFT_TOP,
-        name,
+        name_rect.width(),
+        &name,
         FontId::new(13.0, manrope(400)),
         if state == CheckState::Unchecked {
             TEXT_SECONDARY
@@ -2769,8 +3026,12 @@ fn show_file_node_inner(
         TEXT_SECONDARY,
     );
     if folder {
+        let toggle_rect = Rect::from_min_max(
+            row.min + Vec2::new(44.0 + indent, 0.0),
+            pos2(row.right() - 104.0, row.bottom()),
+        );
         if ui
-            .interact(name_rect, expanded_id, Sense::click())
+            .interact(toggle_rect, expanded_id, Sense::click())
             .clicked()
         {
             ui.data_mut(|data| data.insert_temp(expanded_id, !expanded));
@@ -2796,7 +3057,12 @@ impl eframe::App for MainWindow {
         if self.smoke && self.started.elapsed() > Duration::from_secs(6) {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
-        if self.last_refresh.elapsed() >= Duration::from_secs(1) {
+        let refresh_interval = if self.engine.is_ready() {
+            Duration::from_secs(1)
+        } else {
+            Duration::from_millis(50)
+        };
+        if self.last_refresh.elapsed() >= refresh_interval {
             self.refresh();
         }
         if std::env::var_os("PT_DEBUG").is_some()
@@ -2833,6 +3099,7 @@ impl eframe::App for MainWindow {
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.update_fades(&ctx);
         self.pump_inputs();
         eframe::egui::CentralPanel::default()
             .frame(eframe::egui::Frame::NONE)
@@ -2845,13 +3112,17 @@ impl eframe::App for MainWindow {
         self.pump_inputs();
         if ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape)) {
             if self.error_dialog.is_some() {
-                self.error_dialog = None;
+                self.error_dialog_closing = true;
             } else if self.remove_dialog.is_some() {
-                self.remove_dialog = None;
+                self.remove_dialog_closing = true;
             } else if self.magnet_dialog.is_some() {
-                self.magnet_dialog = None;
+                if let Some(dialog) = &mut self.magnet_dialog {
+                    dialog.closing = true;
+                }
             } else if self.add_dialog.is_some() {
-                self.add_dialog = None;
+                if let Some(dialog) = &mut self.add_dialog {
+                    dialog.closing = true;
+                }
             } else if self.screen == Screen::Settings {
                 self.settings_dialog = None;
                 self.screen = Screen::Main;
@@ -2950,6 +3221,13 @@ mod tests {
             save_path: String::new(),
             error: String::new(),
         }
+    }
+
+    #[test]
+    fn speed_limits_are_displayed_in_megabytes() {
+        assert_eq!(format_speed_limit(1024), "1,0 МБ/с");
+        assert_eq!(format_speed_limit(2_992_424), "2922,3 МБ/с");
+        assert_eq!(format_speed_limit(MAX_SPEED_LIMIT_KBS), "1000,0 МБ/с");
     }
 
     #[test]

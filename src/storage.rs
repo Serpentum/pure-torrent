@@ -81,7 +81,7 @@ impl Storage {
         let save_path = save_path.into();
         // мульти-файловый торрент: файлы в save_path/<имя торрента>/...
         // одиночный: сам файл лежит в save_path/<имя>
-        let root = if meta.files.len() > 1 {
+        let root = if meta.multi_file {
             save_path.join(&meta.name)
         } else {
             save_path.clone()
@@ -349,7 +349,13 @@ impl StateStore {
         let tmp = self.path_for(info_hash_hex).with_extension("tmp");
         fs::write(&tmp, data.to_string())
             .map_err(|e| StorageError(format!("не записать {}: {e}", tmp.display())))?;
-        fs::rename(&tmp, self.path_for(info_hash_hex)).map_err(|e| {
+        let destination = self.path_for(info_hash_hex);
+        #[cfg(windows)]
+        if destination.exists() {
+            fs::remove_file(&destination)
+                .map_err(|e| StorageError(format!("не заменить {}: {e}", destination.display())))?;
+        }
+        fs::rename(&tmp, &destination).map_err(|e| {
             StorageError(format!(
                 "не заменить {}: {e}",
                 self.path_for(info_hash_hex).display()
@@ -383,6 +389,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use crate::bcode::{self, BValue};
     use crate::torrent::FileEntry;
 
     struct TempDir(PathBuf);
@@ -548,6 +555,34 @@ mod tests {
     }
 
     #[test]
+    fn single_entry_multi_file_torrent_keeps_its_root_folder() {
+        let dir = TempDir::new("storage-single-entry-multi");
+        let (single, _) = flat_meta("archive.zip", 4, 1);
+        let info = BValue::Dict(BTreeMap::from([
+            (b"name".to_vec(), BValue::Bytes(b"pack".to_vec())),
+            (b"piece length".to_vec(), BValue::Int(4)),
+            (b"pieces".to_vec(), BValue::Bytes(single.pieces[0].to_vec())),
+            (
+                b"files".to_vec(),
+                BValue::List(vec![BValue::Dict(BTreeMap::from([
+                    (b"length".to_vec(), BValue::Int(4)),
+                    (
+                        b"path".to_vec(),
+                        BValue::List(vec![BValue::Bytes(b"archive.zip".to_vec())]),
+                    ),
+                ]))]),
+            ),
+        ]));
+        let meta = Arc::new(TorrentMeta::from_info_bytes(&bcode::encode(&info)).unwrap());
+        let storage = Storage::new(&dir.0, meta, []);
+        assert!(
+            storage.files[0]
+                .0
+                .ends_with(Path::new("pack").join("archive.zip"))
+        );
+    }
+
+    #[test]
     fn missing_files_read_as_zeroes_and_are_not_created() {
         let dir = TempDir::new("storage-missing");
         let (meta, _) = flat_meta("x.bin", 4, 3);
@@ -699,6 +734,9 @@ mod tests {
         assert_eq!(store.load(hex, &meta), None);
         store.save(hex, &[0b1010_0000], &meta).unwrap();
         assert_eq!(store.load(hex, &meta), Some(vec![0b1010_0000]));
+        store.save(hex, &[0b1110_0000], &meta).unwrap();
+        assert_eq!(store.load(hex, &meta), Some(vec![0b1110_0000]));
+        store.save(hex, &[0b1010_0000], &meta).unwrap();
         // формат общий с Python-версией: читаем что записали их инструментами
         let text = fs::read_to_string(store.path_for(hex)).unwrap();
         let json: serde_json::Value = serde_json::from_str(&text).unwrap();

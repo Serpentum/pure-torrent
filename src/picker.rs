@@ -341,10 +341,10 @@ impl Picker {
     }
 
     /// Активный кусок со свободным блоком, самый редкий.
-    fn pick_active(&mut self) -> Option<u32> {
+    fn pick_active(&mut self, cand: &Bitfield) -> Option<u32> {
         let mut best: Option<(u32, f64, u32)> = None;
         for &p in self.done.keys() {
-            if self.free_block(p).is_none() {
+            if !cand.get(p as usize) || self.free_block(p).is_none() {
                 continue;
             }
             let key = (self.avail[p as usize], self.rng.random::<f64>());
@@ -404,7 +404,7 @@ impl Picker {
         let cand = self.want_bits.and(&Bitfield::from_bytes(bf));
         let mut out = Vec::new();
         while out.len() < count {
-            let p = match self.pick_active() {
+            let p = match self.pick_active(&cand) {
                 Some(p) => p,
                 None => {
                     if self.done.len() >= MAX_ACTIVE_PIECES {
@@ -689,6 +689,18 @@ mod tests {
         assert_eq!(p.avail.iter().sum::<u32>(), 1);
         assert!(p.pick(1, Some(&short), 3).is_empty());
         assert!(p.pick(1, None, 3).is_empty());
+    }
+
+    #[test]
+    fn active_piece_must_be_available_on_the_requesting_peer() {
+        let mut p = picker(2, 2 * L);
+        let first = p.pick(1, Some(&full(2)), 1)[0].0;
+        let other = 1 - first;
+        let other_bitfield = bits_of(&[other as usize]);
+        assert_eq!(
+            p.pick(2, Some(&other_bitfield), 1),
+            vec![(other, 0, BLOCK_SIZE)]
+        );
     }
 
     #[test]

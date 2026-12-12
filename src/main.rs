@@ -6,6 +6,18 @@ use eframe::egui;
 use pure_torrent::engine::Engine;
 use pure_torrent::ui::{DESIGN_VIEWPORT, MainWindow, apply_dark_theme};
 
+fn app_icon() -> egui::IconData {
+    let image = image::load_from_memory(include_bytes!("../assets/app-icon.png"))
+        .expect("иконка PureTorrent")
+        .into_rgba8();
+    let (width, height) = image.dimensions();
+    egui::IconData {
+        rgba: image.into_raw(),
+        width,
+        height,
+    }
+}
+
 fn main() -> eframe::Result<()> {
     let mut smoke = false;
     let mut inputs = Vec::new();
@@ -31,6 +43,7 @@ fn main() -> eframe::Result<()> {
     }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(app_icon())
             .with_inner_size(DESIGN_VIEWPORT)
             .with_min_inner_size(DESIGN_VIEWPORT)
             .with_resizable(true)

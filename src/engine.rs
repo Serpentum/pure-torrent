@@ -23,7 +23,7 @@ use crate::peer::{
     MSG_NOT_INTERESTED, MSG_PIECE, MSG_REQUEST, MSG_UNCHOKE, MetadataMessage, PIPELINE,
     PeerConnection,
 };
-use crate::picker::Picker;
+use crate::picker::{BLOCK_SIZE, Picker};
 use crate::storage::{StateStore, Storage, recheck};
 use crate::torrent::{TorrentMeta, parse_magnet};
 use crate::tracker::{AnnounceStats, Tracker};
@@ -102,6 +102,7 @@ pub struct Settings {
     pub upload_limit_kbs: u64,
     pub enable_dht: bool,
     pub encrypt: bool,
+    pub pause_on_complete: bool,
 }
 
 impl Default for Settings {
@@ -114,6 +115,7 @@ impl Default for Settings {
             upload_limit_kbs: 0,
             enable_dht: true,
             encrypt: true,
+            pause_on_complete: false,
         }
     }
 }
@@ -402,6 +404,7 @@ impl EngineHandle {
                     .build()
                     .expect("Tokio runtime");
                 runtime.block_on(engine_main(inner, receiver));
+                runtime.shutdown_background();
             })
             .expect("поток движка");
         *self.inner.thread.lock().unwrap() = Some(handle);
@@ -650,6 +653,7 @@ enum TorrentCommand {
     Stop {
         delete_files: bool,
         remove_state: bool,
+        notify_trackers: bool,
     },
 }
 
@@ -718,6 +722,7 @@ async fn engine_main(
     let actors: ActorMap = Arc::new(Mutex::new(HashMap::new()));
     let mut tasks: HashMap<Hash20, JoinHandle<()>> = HashMap::new();
     load_engine_state(&ctx, &actors, &mut tasks).await;
+    update_engine_snapshots(&inner, &actors);
     inner.ready.store(true, Ordering::Release);
 
     let mut tick = tokio::time::interval(Duration::from_millis(500));
@@ -762,7 +767,11 @@ async fn engine_main(
                     EngineCommand::Remove { hash, delete_files } => {
                         if let Some(hash) = crate::util::from_hex(&hash).and_then(|h| <[u8; 20]>::try_from(h).ok()) {
                             if let Some(actor) = actors.lock().unwrap().remove(&hash) {
-                                let _ = actor.command.send(TorrentCommand::Stop { delete_files, remove_state: true });
+                                let _ = actor.command.send(TorrentCommand::Stop {
+                                    delete_files,
+                                    remove_state: true,
+                                    notify_trackers: true,
+                                });
                                 tasks.remove(&hash);
                             }
                         }
@@ -810,6 +819,7 @@ async fn engine_main(
         let _ = actor.command.send(TorrentCommand::Stop {
             delete_files: false,
             remove_state: false,
+            notify_trackers: false,
         });
     }
     let stop_all = async {
@@ -817,7 +827,7 @@ async fn engine_main(
             let _ = task.await;
         }
     };
-    let _ = timeout(Duration::from_secs(12), stop_all).await;
+    let _ = timeout(Duration::from_secs(2), stop_all).await;
     if let Some(dht) = &ctx.dht {
         dht.stop().await;
     }
@@ -1263,6 +1273,15 @@ enum PeerStart {
     Incoming(PeerConnection, SocketAddr),
 }
 
+fn block_data_len(meta: &TorrentMeta, piece: u32, begin: u32) -> Option<usize> {
+    if begin % BLOCK_SIZE != 0 {
+        return None;
+    }
+    let size = meta.piece_size(piece as usize);
+    let length = u64::from(BLOCK_SIZE).min(size.checked_sub(u64::from(begin))?);
+    (length > 0).then_some(length as usize)
+}
+
 struct TorrentActor {
     ctx: Arc<RuntimeContext>,
     shared: Arc<Mutex<TorrentShared>>,
@@ -1501,7 +1520,8 @@ impl TorrentActor {
             TorrentCommand::Stop {
                 delete_files,
                 remove_state,
-            } => self.stop(delete_files, remove_state).await,
+                notify_trackers,
+            } => self.stop(delete_files, remove_state, notify_trackers).await,
         }
     }
 
@@ -1629,7 +1649,7 @@ impl TorrentActor {
                     peer.outstanding = peer.outstanding.saturating_sub(1);
                     peer.downloaded += data.len() as u64;
                 }
-                self.got_block(piece, begin, data).await;
+                self.got_block(&key, piece, begin, data).await;
                 self.drive(&key);
             }
             PeerEvent::Extensions { key, handshake } => {
@@ -1905,19 +1925,20 @@ impl TorrentActor {
         }
     }
 
-    async fn got_block(&mut self, piece: u32, begin: u32, data: Vec<u8>) {
+    async fn got_block(&mut self, key: &str, piece: u32, begin: u32, data: Vec<u8>) {
         let (Some(meta), Some(storage)) = (self.meta.clone(), self.storage.clone()) else {
             return;
         };
-        let size = meta.piece_size(piece as usize);
+        let Some(peer_id) = self.peers.get(key).map(|peer| peer.id) else {
+            return;
+        };
         let Some(picker) = &mut self.picker else {
             return;
         };
-        if size == 0
-            || data.is_empty()
-            || u64::from(begin) + data.len() as u64 > size
+        if block_data_len(&meta, piece, begin) != Some(data.len())
             || picker.have_piece(piece)
             || picker.has_block(piece, begin)
+            || !picker.requesters(piece, begin).contains(&peer_id)
         {
             return;
         }
@@ -1952,7 +1973,7 @@ impl TorrentActor {
                     self.broadcast_have(piece);
                     self.state_dirty = true;
                     if complete {
-                        self.on_complete();
+                        self.on_complete().await;
                     }
                 }
                 Ok(Ok(false)) => {
@@ -1982,8 +2003,28 @@ impl TorrentActor {
         }
     }
 
-    fn on_complete(&mut self) {
+    async fn on_complete(&mut self) {
         self.state_dirty = true;
+        if self.ctx.settings.read().unwrap().pause_on_complete {
+            self.paused = true;
+            self.activities.abort_all();
+            self.close_peers();
+            if let Some(storage) = &self.storage {
+                storage.close();
+            }
+            self.started_once = false;
+            self.state = STATE_PAUSED.into();
+            self.dl_rate = 0;
+            self.ul_rate = 0;
+            self.save_piece_state().await;
+            self.update_shared();
+            self.announce_now("completed");
+            self.ctx.event(format!(
+                "Загрузка завершена, раздача на паузе: {}",
+                self.name()
+            ));
+            return;
+        }
         self.announce_now("completed");
         self.ctx
             .event(format!("Загрузка завершена: {}", self.name()));
@@ -2280,28 +2321,31 @@ impl TorrentActor {
         self.peer_tasks.abort_all();
     }
 
-    async fn stop(&mut self, delete_files: bool, remove_state: bool) {
+    async fn stop(&mut self, delete_files: bool, remove_state: bool, notify_trackers: bool) {
         if self.stopping {
             return;
         }
         self.stopping = true;
         self.activities.abort_all();
         self.close_peers();
-        let mut announces = JoinSet::new();
-        for url in self.trackers() {
-            let mut tracker = Tracker::new(
-                url,
-                self.info_hash,
-                self.ctx.peer_id,
-                self.ctx.listen_port(),
-                self.ctx.tracker_key,
-            );
-            let stats = self.announce_stats();
-            announces.spawn(async move {
-                let _ = timeout(Duration::from_secs(5), tracker.announce("stopped", stats)).await;
-            });
+        if notify_trackers {
+            let mut announces = JoinSet::new();
+            for url in self.trackers() {
+                let mut tracker = Tracker::new(
+                    url,
+                    self.info_hash,
+                    self.ctx.peer_id,
+                    self.ctx.listen_port(),
+                    self.ctx.tracker_key,
+                );
+                let stats = self.announce_stats();
+                announces.spawn(async move {
+                    let _ =
+                        timeout(Duration::from_secs(5), tracker.announce("stopped", stats)).await;
+                });
+            }
+            while announces.join_next().await.is_some() {}
         }
-        while announces.join_next().await.is_some() {}
         self.save_piece_state().await;
         if let Some(storage) = &self.storage {
             storage.flush();
@@ -2976,12 +3020,86 @@ mod tests {
         (port, stopped, handle)
     }
 
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for byte in data {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
+            }
+        }
+        !crc
+    }
+
+    fn stored_zip(name: &str, data: &[u8]) -> Vec<u8> {
+        let name = name.as_bytes();
+        let crc = crc32(data);
+        let mut zip = Vec::new();
+        zip.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(name);
+        zip.extend_from_slice(data);
+        let central_offset = zip.len() as u32;
+        zip.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u32.to_le_bytes());
+        zip.extend_from_slice(&0u32.to_le_bytes());
+        zip.extend_from_slice(name);
+        let central_size = zip.len() as u32 - central_offset;
+        zip.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(&1u16.to_le_bytes());
+        zip.extend_from_slice(&1u16.to_le_bytes());
+        zip.extend_from_slice(&central_size.to_le_bytes());
+        zip.extend_from_slice(&central_offset.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip
+    }
+
+    fn assert_stored_zip(zip: &[u8], name: &str, data: &[u8]) {
+        assert_eq!(&zip[..4], &0x0403_4b50u32.to_le_bytes());
+        let name_len = u16::from_le_bytes([zip[26], zip[27]]) as usize;
+        let extra_len = u16::from_le_bytes([zip[28], zip[29]]) as usize;
+        let data_start = 30 + name_len + extra_len;
+        assert_eq!(&zip[30..data_start], name.as_bytes());
+        assert_eq!(&zip[data_start..data_start + data.len()], data);
+        let expected_crc = u32::from_le_bytes(zip[14..18].try_into().unwrap());
+        assert_eq!(expected_crc, crc32(data));
+        let central = data_start + data.len();
+        assert_eq!(&zip[central..central + 4], &0x0201_4b50u32.to_le_bytes());
+        assert_eq!(
+            &zip[zip.len() - 22..zip.len() - 18],
+            &0x0605_4b50u32.to_le_bytes()
+        );
+    }
+
     fn make_fixture(
         root: &Path,
         tracker_port: u16,
     ) -> (PathBuf, Arc<TorrentMeta>, Vec<(String, Vec<u8>)>) {
-        let pack = root.join("pack");
-        fs::create_dir_all(pack.join("sub")).unwrap();
         let files = vec![
             (
                 "a.bin".to_string(),
@@ -3000,6 +3118,16 @@ mod tests {
                 b"PureTorrent rust engine\n".repeat(2500),
             ),
         ];
+        make_fixture_from_files(root, tracker_port, files)
+    }
+
+    fn make_fixture_from_files(
+        root: &Path,
+        tracker_port: u16,
+        files: Vec<(String, Vec<u8>)>,
+    ) -> (PathBuf, Arc<TorrentMeta>, Vec<(String, Vec<u8>)>) {
+        let pack = root.join("pack");
+        fs::create_dir_all(pack.join("sub")).unwrap();
         let mut entries = Vec::new();
         let mut all_data = Vec::new();
         let mut offset = 0u64;
@@ -3072,6 +3200,27 @@ mod tests {
     }
 
     #[test]
+    fn block_shape_is_checked_against_torrent_geometry() {
+        let temp = TempDir::new();
+        let (_, meta, _) = make_fixture(&temp.0, free_port());
+        assert_eq!(block_data_len(&meta, 0, 0), Some(BLOCK_SIZE as usize));
+        assert_eq!(
+            block_data_len(&meta, 0, BLOCK_SIZE),
+            Some(BLOCK_SIZE as usize)
+        );
+        assert_eq!(block_data_len(&meta, 0, 1), None);
+        assert_eq!(block_data_len(&meta, 0, 32_768), None);
+        let last = meta.num_pieces as u32 - 1;
+        let last_size = meta.piece_size(last as usize);
+        let last_begin = (last_size - 1) / u64::from(BLOCK_SIZE) * u64::from(BLOCK_SIZE);
+        assert_eq!(
+            block_data_len(&meta, last, last_begin as u32),
+            Some((last_size - last_begin) as usize)
+        );
+        assert_eq!(block_data_len(&meta, meta.num_pieces as u32, 0), None);
+    }
+
+    #[test]
     fn wanted_mask_matches_piece_boundaries() {
         let meta = TorrentMeta::new(
             [1; 20],
@@ -3102,6 +3251,156 @@ mod tests {
         let (mask, size) = wanted_for(&meta, &BTreeSet::from([1]));
         assert_eq!(size, 300);
         assert_eq!(mask.unwrap(), [0b1101_1000]);
+    }
+
+    #[test]
+    fn restored_list_is_published_before_engine_is_ready() {
+        let temp = TempDir::new();
+        let (torrent_path, _, _) = make_fixture(&temp.0, free_port());
+        let state_dir = temp.0.join("restore");
+        let engine = configured_engine(state_dir.clone(), free_port());
+        let hash = engine
+            .add_torrent_file(&torrent_path, Some(temp.0.clone()), None)
+            .unwrap();
+        engine.start();
+        wait_for(5, || !engine.snapshot().is_empty());
+        engine.stop();
+
+        let restored = configured_engine(state_dir, free_port());
+        let mut settings = restored.settings();
+        settings.enable_dht = true;
+        restored.update_settings(settings);
+        restored.start();
+        wait_for(5, || restored.is_ready());
+        assert!(snapshot(&restored, &hash).is_some());
+        restored.stop();
+    }
+
+    #[test]
+    fn shutdown_does_not_wait_for_an_unresponsive_tracker() {
+        let temp = TempDir::new();
+        let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+        let tracker_port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            if let Ok((_stream, _)) = listener.accept() {
+                thread::sleep(Duration::from_secs(6));
+            }
+        });
+        let (torrent_path, _, _) = make_fixture(&temp.0, tracker_port);
+        let engine = configured_engine(temp.0.join("shutdown"), free_port());
+        engine
+            .add_torrent_file(&torrent_path, Some(temp.0.clone()), None)
+            .unwrap();
+        engine.start();
+        wait_for(5, || !engine.snapshot().is_empty());
+
+        let started = Instant::now();
+        assert!(engine.stop_with_timeout(Duration::from_secs(1)));
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn completed_download_pauses_only_when_enabled() {
+        assert!(!Settings::default().pause_on_complete);
+        let temp = TempDir::new();
+        let seed_port = free_port();
+        let leech_port = free_port();
+        let ports = Arc::new(Mutex::new(vec![seed_port, leech_port]));
+        let (tracker_port, tracker_stop, tracker_thread) = start_tracker(ports);
+        let payload: Vec<u8> = (0..48_123).map(|i| (i * 29 % 256) as u8).collect();
+        let archive = stored_zip("payload.bin", &payload);
+        let files = vec![("archive.zip".to_string(), archive.clone())];
+        let (torrent_path, _, _) = make_fixture_from_files(&temp.0, tracker_port, files);
+        let seed = configured_engine(temp.0.join("pause_seed"), seed_port);
+        seed.add_torrent_file(&torrent_path, Some(temp.0.clone()), None)
+            .unwrap();
+        seed.start();
+        let download = temp.0.join("pause_download");
+        let leech = configured_engine(temp.0.join("pause_leech"), leech_port);
+        let mut settings = leech.settings();
+        settings.pause_on_complete = true;
+        leech.update_settings(settings);
+        let hash = leech
+            .add_torrent_file(&torrent_path, Some(download.clone()), None)
+            .unwrap();
+        leech.start();
+        wait_for(60, || {
+            snapshot(&leech, &hash).is_some_and(|snapshot| {
+                snapshot.paused && snapshot.state == STATE_PAUSED && snapshot.progress >= 1.0
+            })
+        });
+        assert_eq!(snapshot(&leech, &hash).unwrap().peers, 0);
+        assert_stored_zip(
+            &fs::read(download.join("pack/archive.zip")).unwrap(),
+            "payload.bin",
+            &payload,
+        );
+
+        leech.resume(&hash);
+        wait_for(10, || {
+            snapshot(&leech, &hash)
+                .is_some_and(|snapshot| !snapshot.paused && snapshot.state == STATE_SEEDING)
+        });
+        leech.stop();
+        seed.stop();
+        tracker_stop.store(true, Ordering::Relaxed);
+        tracker_thread.join().unwrap();
+    }
+
+    #[test]
+    fn archive_download_is_byte_exact_and_survives_restart() {
+        let temp = TempDir::new();
+        let seed_port = free_port();
+        let leech_port = free_port();
+        let ports = Arc::new(Mutex::new(vec![seed_port, leech_port]));
+        let (tracker_port, tracker_stop, tracker_thread) = start_tracker(ports);
+        let payload: Vec<u8> = (0..137_819)
+            .map(|i| ((i * 73 + i / 251) % 256) as u8)
+            .collect();
+        let archive = stored_zip("payload.bin", &payload);
+        let files = vec![
+            ("archive.zip".to_string(), archive.clone()),
+            (
+                "sub/notes.bin".to_string(),
+                (0..7_931).map(|i| (i * 19 % 253) as u8).collect(),
+            ),
+        ];
+        let (torrent_path, _, _) = make_fixture_from_files(&temp.0, tracker_port, files);
+        let seed = configured_engine(temp.0.join("archive_seed"), seed_port);
+        seed.add_torrent_file(&torrent_path, Some(temp.0.clone()), None)
+            .unwrap();
+        seed.start();
+        let download = temp.0.join("archive_download");
+        let leech_state = temp.0.join("archive_leech");
+        let leech = configured_engine(leech_state.clone(), leech_port);
+        let hash = leech
+            .add_torrent_file(&torrent_path, Some(download.clone()), None)
+            .unwrap();
+        leech.start();
+        wait_for(90, || {
+            snapshot(&leech, &hash).is_some_and(|snapshot| snapshot.progress >= 1.0)
+        });
+        let downloaded_archive = download.join("pack/archive.zip");
+        let downloaded = fs::read(&downloaded_archive).unwrap();
+        assert_eq!(downloaded, archive);
+        assert_stored_zip(&downloaded, "payload.bin", &payload);
+        assert_eq!(
+            fs::read(download.join("pack/sub/notes.bin")).unwrap(),
+            (0..7_931).map(|i| (i * 19 % 253) as u8).collect::<Vec<_>>()
+        );
+
+        leech.stop();
+        let restored = configured_engine(leech_state, free_port());
+        restored.start();
+        wait_for(30, || {
+            snapshot(&restored, &hash)
+                .is_some_and(|snapshot| snapshot.state == STATE_SEEDING && snapshot.progress >= 1.0)
+        });
+        assert_eq!(fs::read(downloaded_archive).unwrap(), archive);
+        restored.stop();
+        seed.stop();
+        tracker_stop.store(true, Ordering::Relaxed);
+        tracker_thread.join().unwrap();
     }
 
     #[test]
