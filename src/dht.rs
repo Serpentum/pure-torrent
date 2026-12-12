@@ -188,14 +188,19 @@ impl Dht {
             }));
         if bootstrap {
             let node = self.clone();
-            let _ = timeout(
-                Duration::from_secs(25),
-                async move { node.bootstrap().await },
-            )
-            .await;
+            self.inner
+                .tasks
+                .lock()
+                .unwrap()
+                .push(tokio::spawn(async move {
+                    let _ = timeout(Duration::from_secs(25), node.bootstrap()).await;
+                    node.inner.ready.store(true, Ordering::Release);
+                    node.inner.ready_notify.notify_waiters();
+                }));
+        } else {
+            self.inner.ready.store(true, Ordering::Release);
+            self.inner.ready_notify.notify_waiters();
         }
-        self.inner.ready.store(true, Ordering::Release);
-        self.inner.ready_notify.notify_waiters();
         Ok(())
     }
 

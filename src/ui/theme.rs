@@ -266,7 +266,7 @@ pub fn apply(ctx: &eframe::egui::Context) {
     style.spacing.item_spacing = Vec2::new(SPACING_MD, SPACING_SM);
     style.spacing.button_padding = Vec2::new(SPACING_LG, SPACING_MD);
     style.spacing.window_margin = Margin::same(20);
-    style.spacing.menu_margin = Margin::same(12);
+    style.spacing.menu_margin = Margin::same(8);
     style.spacing.interact_size.y = CONTROL_HEIGHT;
     style.spacing.icon_width = 18.0;
     style.spacing.icon_width_inner = 12.0;
